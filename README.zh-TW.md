@@ -27,9 +27,10 @@ README、編譯腳本、INF 檔和授權。
 | 功能 | 目錄 | 狀態 | 授權 |
 |---|---|---|---|
 | Wi-Fi：CYW43455（SDIO，NDIS 6.30 Native 802.11 miniport） | [`drivers/wifi-cyw43455`](drivers/wifi-cyw43455/README.zh-TW.md) | **CM5 上可用**：2.4／5 GHz WPA2-PSK、DHCP、2.4 GHz 約 30／15 Mbps；WPA3、睡眠喚醒未測 | GPL-3.0-or-later |
+| USB 2.0 主機：Synopsys DWC2（UCX client，接 CM5/CM4 的 USB 2.0 OTG 腳位） | [`drivers/usb-dwc2`](drivers/usb-dwc2/README.zh-TW.md) | **只有骨架**：可編譯，從未在實機載入；尚不能傳輸（[設計](drivers/usb-dwc2/docs/DESIGN.md)） | MIT（另含 BSD-2-Clause 檔案） |
 | 藍牙：CYW43455 UART HCI | - | 規劃中 | - |
 | 顯示：RP1 DPI | - | 已有 UEFI GOP 修補，但尚未在實機上測試；還沒放進本存放庫 | - |
-| 觸控：GT911（I2C） | - | 規劃中 | - |
+| 觸控：Goodix GT911（經 VHF 呈現為 HID 觸控螢幕） | [`drivers/touch-gt911`](drivers/touch-gt911/README.zh-TW.md) | **CM5（TypixDeck 載板）上可用**：以 RP1 GPIO10/11 模擬 I2C 讀到晶片，Windows 出現 5 點觸控螢幕；實際點擊準確度、多點、ACPI／SPB 模式**未測** | MIT |
 | 板載 SD／eMMC | - | 尚未開始，歡迎社群參與 | - |
 | GPU（V3D） | - | 尚未開始，歡迎社群參與 | - |
 | NVMe SSD（M.2／PCIe）開機 | - | **目前不行**：CM5 從 NVMe 開 Windows 會藍屏（0x7B／0xED），換上社群修補版 `stornvme` 也一樣；目前只有 TF 卡開機驗證過。徵求協助 | - |

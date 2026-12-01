@@ -49,6 +49,7 @@ obtained with the base patch.
 | `apply_cm5_wifi_patch.py` | Idempotent patcher for `edk2-platforms/.../RpiPlatformDxe/Peripherals.c` (`--antenna` for the optional part). |
 | `edk2-platforms-cm5-wifi-base.patch` | The same base change as a unified diff (`cd edk2-platforms && patch -p1 < ...`), against the `edk2-platforms` commit pinned by rpi5-uefi `21c5034` (`313a8915`). |
 | `edk2-platforms-cm5-antenna.patch` | The optional antenna change, to apply on top of the base patch. |
+| `edk2-platforms-typixdeck-gt911-acpi.patch` | **Board-specific, untested on hardware.** For the GT911 touch driver [`drivers/touch-gt911`](../drivers/touch-gt911/README.md) on the TypixDeck CM5 carrier: moves I2C1's `PinFunction` from GPIO2/3 to GPIO10/11 and adds `\_SB.RP1B.TPD0` (`TPDK0911`, `I2cSerialBusV2` 0x5D on I2C1 + `GpioInt` GPIO27). Only for boards where GPIO10/11 carry the touch I2C; it removes I2C1 from header pins 3/5. Touches only `AcpiTables/Rp1Peripherals.asi`, so it applies on top of the base patch. |
 | `build_rpi5_uefi.sh` | Clone rpi5-uefi `21c5034` with its pinned submodules, apply the patch, build `RPI_EFI.fd` on aarch64 Linux. |
 
 ## Verifying on Windows

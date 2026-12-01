@@ -31,8 +31,10 @@ exceptions its README or NOTICE lists. Source files state their licence in an
 |---|---|---|
 | `drivers/wifi-cyw43455/` (source, INFs, build and diagnostic scripts, docs) | GPL-3.0-or-later (derived from GPL-3.0-or-later code; ported brcmfmac logic keeps its ISC notice) | [`drivers/wifi-cyw43455/COPYING`](drivers/wifi-cyw43455/COPYING), [`LICENSE.brcmfmac-ISC`](drivers/wifi-cyw43455/LICENSE.brcmfmac-ISC), details in [`NOTICE.md`](drivers/wifi-cyw43455/NOTICE.md) |
 | `drivers/wifi-cyw43455/fw/` | Broadcom / Cypress redistribution terms, one file GPL-2.0-or-later; **not** covered by the driver's licence | [`drivers/wifi-cyw43455/fw/WHENCE`](drivers/wifi-cyw43455/fw/WHENCE) |
+| `drivers/usb-dwc2/` | MIT; `src/dwc2_regs.h` BSD-2-Clause (derived from FreeBSD `dwc_otgreg.h`) | [`drivers/usb-dwc2/LICENSE`](drivers/usb-dwc2/LICENSE), details in [`NOTICE.md`](drivers/usb-dwc2/NOTICE.md) |
+| `drivers/touch-gt911/` | MIT | [`drivers/touch-gt911/LICENSE`](drivers/touch-gt911/LICENSE) |
 | `uefi/` (`*.py`, `*.sh`, `README.md`) | BSD-2-Clause-Patent (same as edk2) | [`uefi/LICENSE`](uefi/LICENSE) |
-| `uefi/*.patch` | modifications to edk2-platforms `RpiPlatformDxe/Peripherals.c`, which is BSD-2-Clause-Patent; our changes are offered under the same licence, upstream notices in the patched file are unchanged | [`uefi/LICENSE`](uefi/LICENSE), see [`uefi/README.md`](uefi/README.md) |
+| `uefi/*.patch` | modifications to edk2-platforms `RpiPlatformDxe/Peripherals.c` and `AcpiTables/Rp1Peripherals.asi`, which are BSD-2-Clause-Patent; our changes are offered under the same licence, upstream notices in the patched file are unchanged | [`uefi/LICENSE`](uefi/LICENSE), see [`uefi/README.md`](uefi/README.md) |
 | `tools/` (`new_test_cert.ps1`, `win_pin_dump.ps1`) | MIT | [`LICENSE`](LICENSE) |
 | Top-level `README*.md`, `LICENSE-POLICY.md`, `docs/`, `.gitattributes`, `.gitignore` | MIT | [`LICENSE`](LICENSE) |
 

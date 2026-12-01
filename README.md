@@ -30,9 +30,10 @@ setup and adds drivers on top of it.
 | Function | Directory | Status | Licence |
 |---|---|---|---|
 | Wi-Fi: CYW43455 over SDIO (NDIS 6.30 Native 802.11 miniport) | [`drivers/wifi-cyw43455`](drivers/wifi-cyw43455/README.md) | **works on CM5**: WPA2-PSK on 2.4 and 5 GHz, DHCP, ~30/15 Mbps on 2.4 GHz; WPA3, sleep/resume untested | GPL-3.0-or-later |
+| USB 2.0 host: Synopsys DWC2 (UCX client, for the CM5/CM4 USB 2.0 OTG pins) | [`drivers/usb-dwc2`](drivers/usb-dwc2/README.md) | **skeleton only**: builds, never loaded on hardware; no USB transfers yet ([design](drivers/usb-dwc2/docs/DESIGN.md)) | MIT (+ BSD-2-Clause file) |
 | Bluetooth: CYW43455 UART HCI | - | planned | - |
 | Display: RP1 DPI | - | a UEFI GOP patch exists but is untested on hardware; not in this repository yet | - |
-| Touch: GT911 (I2C) | - | planned | - |
+| Touch: Goodix GT911 (HID touch screen via VHF) | [`drivers/touch-gt911`](drivers/touch-gt911/README.md) | **works on CM5 (TypixDeck carrier)**: GT911 read over bit-banged I2C on RP1 GPIO10/11, Windows shows a 5-point touch screen; on-screen accuracy, multi-touch and the ACPI/SPB mode **untested** | MIT |
 | On-board SD / eMMC | - | not started, community wanted | - |
 | GPU (V3D) | - | not started, community wanted | - |
 | NVMe SSD (M.2 / PCIe) boot | - | **not working here**: booting Windows from NVMe on CM5 blue-screens (0x7B / 0xED) even with the community-patched `stornvme`; TF card is the only boot path verified so far. Help wanted | - |
