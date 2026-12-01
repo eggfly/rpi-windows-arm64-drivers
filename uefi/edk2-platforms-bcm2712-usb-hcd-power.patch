@@ -1,0 +1,288 @@
+BCM2712: switch on the DWC2 ("USB") firmware power domain at ReadyToBoot (ACPI mode only),
+for drivers/usb-dwc2 (docs/DESIGN.md 3.8 / 3.9). ACPI USB0 = "RPI101A" = Linux usb@480000.
+
+- RpiFirmwareDxe: new boot-time member Property() of RASPBERRY_PI_FIRMWARE_PROTOCOL (one raw
+  property tag), appended at the end; existing members unchanged.
+- RpiPlatformDxe ConfigTable.c, OnReadyToBoot, before InstallAcpiTables():
+  SET_POWER_STATE (0x00028001) device 3 = USB HCD, on + wait. This is the call Linux uses for the
+  USB domain on every SoC including BCM2712 (drivers/pmdomain/bcm/raspberrypi-power.c,
+  rpi_init_old_power_domain(..., RPI_POWER_DOMAIN_USB, RPI_OLD_POWER_DOMAIN_USB = 3, ...)).
+  Read back with GET_POWER_STATE (0x00020001). Only if that does not say "on":
+  SET_DOMAIN_STATE (0x00038030) domain 7 (= dt-bindings RPI_POWER_DOMAIN_USB 6 + 1) and
+  GET_DOMAIN_STATE (0x00030030).
+  Results go to DEBUG and to the volatile variable UsbHcdPowerStatus (gRpiPlatformFormSetGuid,
+  8 x UINT32: Version=1, Final (1 = on), LegacySetStatus, LegacyGetStatus, LegacyGetState,
+  DomainSetStatus, DomainGetStatus, DomainGetState; statuses are the low 32 bits of the
+  EFI_STATUS, 0xFFFFFFFF = step not run).
+- RPi5.dsc: DEFINE RPI_USB_HCD_POWER_ON = 1 (-D RPI_USB_HCD_POWER_ON=0 drops the call),
+  passed to RpiPlatformDxe only.
+
+Against edk2-platforms 313a8915 (pinned by damian5466/rpi5-uefi 21c5034). Applies on the
+pristine tree and on top of edk2-platforms-cm5-wifi-base.patch. Apply with
+  cd edk2-platforms && git apply edk2-platforms-bcm2712-usb-hcd-power.patch   (or patch -p1)
+Some of the touched files use CRLF line endings; keep them as they are.
+
+diff --git a/Platform/RaspberryPi/Drivers/RpiFirmwareDxe/RpiFirmwareDxe.c b/Platform/RaspberryPi/Drivers/RpiFirmwareDxe/RpiFirmwareDxe.c
+index 850c215..7a4c274 100644
+--- a/Platform/RaspberryPi/Drivers/RpiFirmwareDxe/RpiFirmwareDxe.c
++++ b/Platform/RaspberryPi/Drivers/RpiFirmwareDxe/RpiFirmwareDxe.c
+@@ -1761,6 +1761,70 @@ RpiFirmwareSelectDisplay (
+            &Index, sizeof (Index), sizeof (Index));
+ }
+ 
++STATIC
++EFI_STATUS
++EFIAPI
++RpiFirmwareProperty (
++  IN     UINT32  Tag,
++  IN OUT VOID    *Value,
++  IN     UINT32  BufferSize,
++  IN     UINT32  RequestSize,
++  OUT    UINT32  *ResponseSize OPTIONAL
++  )
++{
++  RPI_FW_BUFFER_HEAD  *Head;
++  RPI_FW_TAG_HEAD     *TagHead;
++  VOID                *Payload;
++  EFI_STATUS          Status;
++  UINT32              Result;
++  UINT32              Length;
++  UINT32              RespLen;
++
++  if (EfiAtRuntime ()) {
++    return EFI_UNSUPPORTED;
++  }
++
++  if ((Value == NULL) || (RequestSize > BufferSize) || ((BufferSize & 3) != 0) ||
++      (sizeof (*Head) + sizeof (*TagHead) + BufferSize + sizeof (UINT32) > mDmaBufferSize)) {
++    return EFI_INVALID_PARAMETER;
++  }
++
++  if (!AcquireSpinLockOrFail (&mMailboxLock)) {
++    return EFI_NOT_READY;
++  }
++
++  Head = mDmaBuffer;
++  Length = sizeof (*Head) + sizeof (*TagHead) + BufferSize + sizeof (UINT32);
++  ZeroMem (Head, Length);
++  Head->BufferSize = Length;
++  TagHead = (RPI_FW_TAG_HEAD *)(Head + 1);
++  TagHead->TagId = Tag;
++  TagHead->TagSize = BufferSize;
++  TagHead->TagValueSize = RequestSize;
++  Payload = TagHead + 1;
++  CopyMem (Payload, Value, RequestSize);
++  Status = MailboxTransaction (Length, RPI_MBOX_VC_CHANNEL, &Result);
++  if (!EFI_ERROR (Status)) {
++    RespLen = TagHead->TagValueSize & ~RPI_MBOX_VALUE_SIZE_RESPONSE_MASK;
++    if (Head->Response != RPI_MBOX_RESP_SUCCESS) {
++      Status = EFI_DEVICE_ERROR;
++    } else if ((TagHead->TagValueSize & RPI_MBOX_VALUE_SIZE_RESPONSE_MASK) == 0) {
++      Status = EFI_UNSUPPORTED;               // tag left unanswered
++    } else {
++      CopyMem (Value, Payload, MIN (RespLen, BufferSize));
++      if (ResponseSize != NULL) {
++        *ResponseSize = RespLen;
++      }
++    }
++    DEBUG ((EFI_ERROR (Status) ? DEBUG_ERROR : DEBUG_VERBOSE,
++      "%a: tag 0x%x response 0x%x length 0x%x: %r\n",
++      __func__, Tag, Head->Response, TagHead->TagValueSize, Status));
++  }
++
++  ReleaseSpinLock (&mMailboxLock);
++  return Status;
++}
++
+ STATIC RASPBERRY_PI_FIRMWARE_PROTOCOL mRpiFirmwareProtocol = {
+   RpiFirmwareSetPowerState,
+   RpiFirmwareGetMacAddress,
+@@ -1789,6 +1853,7 @@ STATIC RASPBERRY_PI_FIRMWARE_PROTOCOL mRpiFirmwareProtocol = {
+   RpiFirmwareGetDisplayId,
+   RpiFirmwareGetDisplayEdid,
+   RpiFirmwareSelectDisplay,
++  RpiFirmwareProperty,
+ };
+ 
+ STATIC
+diff --git a/Platform/RaspberryPi/Include/Protocol/RpiFirmware.h b/Platform/RaspberryPi/Include/Protocol/RpiFirmware.h
+index 4c29213..ce18189 100644
+--- a/Platform/RaspberryPi/Include/Protocol/RpiFirmware.h
++++ b/Platform/RaspberryPi/Include/Protocol/RpiFirmware.h
+@@ -220,6 +220,15 @@ typedef struct {
+   EFI_STATUS (EFIAPI *GetDisplayEdid) (IN UINT32 DisplayId, IN UINT32 Block,
+                                      OUT UINT8 Edid[128]);
+   EFI_STATUS (EFIAPI *SelectDisplay) (IN UINT32 Index);
++  //
++  // Boot-time only: one raw property-interface tag. Value holds the request
++  // (RequestSize bytes) and receives the response (up to BufferSize bytes);
++  // ResponseSize (optional) gets the length the firmware reports. Returns
++  // EFI_UNSUPPORTED if the firmware did not answer the tag.
++  //
++  EFI_STATUS (EFIAPI *Property) (IN UINT32 Tag, IN OUT VOID *Value,
++                                 IN UINT32 BufferSize, IN UINT32 RequestSize,
++                                 OUT UINT32 *ResponseSize OPTIONAL);
+ } RASPBERRY_PI_FIRMWARE_PROTOCOL;
+ 
+ extern EFI_GUID gRaspberryPiFirmwareProtocolGuid;
+diff --git a/Platform/RaspberryPi/RPi5/Drivers/RpiPlatformDxe/ConfigTable.c b/Platform/RaspberryPi/RPi5/Drivers/RpiPlatformDxe/ConfigTable.c
+index f454ef3..50344a7 100644
+--- a/Platform/RaspberryPi/RPi5/Drivers/RpiPlatformDxe/ConfigTable.c
++++ b/Platform/RaspberryPi/RPi5/Drivers/RpiPlatformDxe/ConfigTable.c
+@@ -9,6 +9,7 @@
+ #include <Guid/EventGroup.h>
+ #include <Guid/RpiPlatformFormSetGuid.h>
+ #include <IndustryStandard/Acpi.h>
++#include <IndustryStandard/RpiMbox.h>
+ #include <IndustryStandard/SerialPortConsoleRedirectionTable.h>
+ #include <IndustryStandard/Pci.h>
+ #include <IndustryStandard/PeImage.h>
+@@ -823,6 +824,107 @@ InstallAcpiTables (
+   return EFI_SUCCESS;
+ }
+ 
++#ifndef RPI_USB_HCD_POWER_ON
++#define RPI_USB_HCD_POWER_ON  1
++#endif
++
++//
++// Firmware power domain of the BCM2712 DWC2 controller (usb@480000, ACPI USB0
++// "RPI101A"). Linux (drivers/pmdomain/bcm/raspberrypi-power.c) always switches
++// it with the legacy tag SET_POWER_STATE and device id 3, on every SoC; the
++// newer SET_DOMAIN_STATE interface would use DT index RPI_POWER_DOMAIN_USB (6)
++// plus one. Nothing else in the ACPI boot path turns it on, and DwUsbHostDxe
++// (which does on Pi 3/4) is not part of RPi5.dsc.
++//
++#define USB_HCD_DOMAIN_NEW_ID  (6 + 1)
++
++typedef struct {              // all UINT32: no packing needed
++  UINT32    Version;          // 1
++  UINT32    Final;            // 1 = domain reported on
++  UINT32    LegacySetStatus;  // EFI_STATUS (low 32 bits) of SET_POWER_STATE(3, on|wait)
++  UINT32    LegacyGetStatus;  // EFI_STATUS of GET_POWER_STATE(3)
++  UINT32    LegacyGetState;   // bit0 on, bit1 "no such device"; ~0 if not read
++  UINT32    DomainSetStatus;  // EFI_STATUS of SET_DOMAIN_STATE(7, 1); ~0 if not tried
++  UINT32    DomainGetStatus;  // EFI_STATUS of GET_DOMAIN_STATE(7); ~0 if not tried
++  UINT32    DomainGetState;   // ~0 if not read
++} USB_HCD_POWER_STATUS;
++
++STATIC
++VOID
++PowerOnUsbHcd (
++  VOID
++  )
++{
++  RASPBERRY_PI_FIRMWARE_PROTOCOL  *Firmware;
++  USB_HCD_POWER_STATUS            St;
++  EFI_STATUS                      Status;
++  UINT32                          Buf[2];
++  UINT32                          Len;
++
++  SetMem (&St, sizeof (St), 0xFF);
++  St.Version = 1;
++  St.Final = 0;
++
++  Status = gBS->LocateProtocol (&gRaspberryPiFirmwareProtocolGuid, NULL, (VOID **)&Firmware);
++  if (EFI_ERROR (Status)) {
++    DEBUG ((DEBUG_ERROR, "USB HCD power: no firmware protocol: %r\n", Status));
++    return;
++  }
++
++  Status = Firmware->SetPowerState (RPI_MBOX_POWER_STATE_USB_HCD, TRUE, TRUE);
++  St.LegacySetStatus = (UINT32)Status;
++  DEBUG ((EFI_ERROR (Status) ? DEBUG_ERROR : DEBUG_INFO,
++    "USB HCD power: SET_POWER_STATE(%u, on|wait): %r\n", RPI_MBOX_POWER_STATE_USB_HCD, Status));
++
++  Buf[0] = RPI_MBOX_POWER_STATE_USB_HCD;
++  Buf[1] = MAX_UINT32;
++  Len = 0;
++  Status = Firmware->Property (RPI_MBOX_GET_POWER_STATE, Buf, sizeof (Buf), sizeof (UINT32), &Len);
++  St.LegacyGetStatus = (UINT32)Status;
++  if (!EFI_ERROR (Status) && (Len >= sizeof (Buf)) && (Buf[0] == RPI_MBOX_POWER_STATE_USB_HCD)) {
++    St.LegacyGetState = Buf[1];
++    St.Final = ((Buf[1] & (BIT0 | BIT1)) == BIT0) ? 1 : 0;
++  } else if (!EFI_ERROR (Status)) {
++    Status = EFI_PROTOCOL_ERROR;
++    St.LegacyGetStatus = (UINT32)Status;
++  }
++  if (EFI_ERROR (Status)) {
++    // No read-back available: trust the SET response (it carries the new state).
++    St.Final = (St.LegacySetStatus == (UINT32)EFI_SUCCESS) ? 1 : 0;
++  }
++  DEBUG ((DEBUG_INFO, "USB HCD power: GET_POWER_STATE(%u): %r state 0x%x len %u\n",
++    RPI_MBOX_POWER_STATE_USB_HCD, Status, St.LegacyGetState, Len));
++
++  if (!St.Final) {
++    Buf[0] = USB_HCD_DOMAIN_NEW_ID;
++    Buf[1] = 1;
++    Status = Firmware->Property (RPI_MBOX_SET_DOMAIN_STATE, Buf, sizeof (Buf), sizeof (Buf), NULL);
++    St.DomainSetStatus = (UINT32)Status;
++    DEBUG ((EFI_ERROR (Status) ? DEBUG_ERROR : DEBUG_INFO,
++      "USB HCD power: SET_DOMAIN_STATE(%u, 1): %r\n", USB_HCD_DOMAIN_NEW_ID, Status));
++
++    Buf[0] = USB_HCD_DOMAIN_NEW_ID;
++    Buf[1] = MAX_UINT32;
++    Len = 0;
++    Status = Firmware->Property (RPI_MBOX_GET_DOMAIN_STATE, Buf, sizeof (Buf), sizeof (Buf), &Len);
++    St.DomainGetStatus = (UINT32)Status;
++    if (!EFI_ERROR (Status) && (Len >= sizeof (Buf)) && (Buf[0] == USB_HCD_DOMAIN_NEW_ID)) {
++      St.DomainGetState = Buf[1];
++      St.Final = (Buf[1] == 1) ? 1 : 0;
++    }
++    DEBUG ((DEBUG_INFO, "USB HCD power: GET_DOMAIN_STATE(%u): %r state 0x%x\n",
++      USB_HCD_DOMAIN_NEW_ID, Status, St.DomainGetState));
++  }
++
++  DEBUG ((St.Final ? DEBUG_INFO : DEBUG_ERROR, "USB HCD power domain is %a\n",
++    St.Final ? "on" : "NOT on"));
++
++  // Volatile diagnostic, readable from the UEFI shell (dmpstore) or the OS.
++  gRT->SetVariable (L"UsbHcdPowerStatus", &gRpiPlatformFormSetGuid,
++    EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
++    sizeof (St), &St);
++}
++
+ STATIC
+ VOID
+ EFIAPI
+@@ -842,6 +944,11 @@ OnReadyToBoot (
+     );
+ 
+   if (mIsAcpiEnabled) {
++    // The DWC2 (ACPI USB0) must be powered before an OS driver touches it.
++    // With a device tree, Linux does this itself through its power domain.
++    if (RPI_USB_HCD_POWER_ON) {
++      PowerOnUsbHcd ();
++    }
+     InstallAcpiTables ();
+   } else {
+     // FDT installation is done by FdtDxe.
+diff --git a/Platform/RaspberryPi/RPi5/RPi5.dsc b/Platform/RaspberryPi/RPi5/RPi5.dsc
+index 0e499f9..dece962 100644
+--- a/Platform/RaspberryPi/RPi5/RPi5.dsc
++++ b/Platform/RaspberryPi/RPi5/RPi5.dsc
+@@ -53,6 +53,12 @@
+   DEFINE TFA_BUILD_BL31 = $(TFA_BUILD_ARTIFACTS)/bl31.bin
+ !endif
+ 
++  #
++  # Switch on the BCM2712 DWC2 ("USB") firmware power domain at ReadyToBoot
++  # in ACPI mode (1), or leave it as the VPU firmware left it (0).
++  #
++  DEFINE RPI_USB_HCD_POWER_ON    = 1
++
+   #
+   # DEBUG_ASSERT_ENABLED       0x01
+   # DEBUG_PRINT_ENABLED        0x02
+@@ -574,7 +580,10 @@
+ 
+   ArmPkg/Drivers/ArmGicDxe/ArmGicV2Dxe.inf
+   Platform/RaspberryPi/Drivers/RpiFirmwareDxe/RpiFirmwareDxe.inf
+-  Platform/RaspberryPi/RPi5/Drivers/RpiPlatformDxe/RpiPlatformDxe.inf
++  Platform/RaspberryPi/RPi5/Drivers/RpiPlatformDxe/RpiPlatformDxe.inf {
++    <BuildOptions>
++      GCC:*_*_*_CC_FLAGS = -DRPI_USB_HCD_POWER_ON=$(RPI_USB_HCD_POWER_ON)
++  }
+   Platform/RaspberryPi/Drivers/FdtDxe/FdtDxe.inf
+   ArmPkg/Drivers/TimerDxe/TimerDxe.inf
+   MdeModulePkg/Universal/WatchdogTimerDxe/WatchdogTimer.inf

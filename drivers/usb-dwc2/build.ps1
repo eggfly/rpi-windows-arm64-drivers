@@ -72,16 +72,16 @@ Copy-Item "$here\src\*" $work
 $opt = if ($Configuration -eq 'Debug') { '/Od /DDBG=1' } else { '/O2 /DDBG=0' }
 $cl = 'cl /nologo /TC /W4 /WX /kernel /Zi /Gy /GS /external:anglebrackets /external:W0 ' + $opt +
       ' /D_ARM64_ /DARM64 /DWINNT=1 /D_ARM64_WINAPI_PARTITION_DESKTOP_SDK_AVAILABLE=1' +
-      ' /DNTDDI_VERSION=0x0A000008 /D_WIN32_WINNT=0x0A00' +
+      ' /DNTDDI_VERSION=0x0A000008 /D_WIN32_WINNT=0x0A00 /DNTSTRSAFE_LIB' +
       ' /DKMDF_VERSION_MAJOR=1 /DKMDF_VERSION_MINOR=' + $KmdfVersion.Split('.')[1] +
       ' /I"' + $inc.km + '" /I"' + $inc.shared + '" /I"' + $inc.kmdf + '" /I"' + $inc.ucx + '" /I"' + $work + '"'
 if ($Analyze) { $cl = $cl.Replace(' /WX', '') + ' /analyze /analyze:external-' }
-$sources = 'driver.c hw.c controller.c roothub.c diag.c'
+$sources = 'driver.c hw.c hcd.c iso.c xfer.c usbdevice.c controller.c roothub.c diag.c power.c'
 $objects = $sources.Replace('.c', '.obj')
 $link = 'link /nologo /DRIVER /SUBSYSTEM:NATIVE,10.00 /ENTRY:FxDriverEntry /MACHINE:ARM64 /DEBUG' +
         ' /INCREMENTAL:NO /OPT:REF /OPT:ICF /OUT:dwc2hcd.sys /PDB:dwc2hcd.pdb ' + $objects + ' dwc2hcd.res' +
         ' /LIBPATH:"' + $lib.kmdf + '" /LIBPATH:"' + $lib.ucx + '" /LIBPATH:"' + $lib.km + '"' +
-        ' WdfDriverEntry.lib WdfLdr.lib ucxstub.lib ntoskrnl.lib hal.lib BufferOverflowFastFailK.lib'
+        ' WdfDriverEntry.lib WdfLdr.lib ucxstub.lib ntoskrnl.lib hal.lib ntstrsafe.lib BufferOverflowFastFailK.lib'
 
 Push-Location $work
 try {

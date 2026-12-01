@@ -1,8 +1,14 @@
 ; SPDX-License-Identifier: MIT
 ;
 ; dwc2hcd.inf - Synopsys DWC2 USB 2.0 host controller (UCX client), ARM64.
-; SKELETON: identifies the core and reports the root port; it cannot
-; enumerate USB devices yet. Never installed on hardware so far.
+; EXPERIMENTAL, UNTESTED ON HARDWARE: slave-mode transfer engine (control,
+; bulk, interrupt, split transactions). Version 0.1 crashed a CM5 at load
+; (2026-12-01, see README "Recovery").
+;
+; BOOT GATE: the driver refuses the device in EvtDeviceAdd (problem code 31)
+; unless Parameters\Session\Enable=1 exists in a VOLATILE key (tools\arm.ps1)
+; or Parameters\EnableAtBoot=1. Volatile keys vanish at reboot, so a build
+; that crashes cannot boot-loop the machine.
 ;
 ; Hardware IDs (see README "Hardware IDs"):
 ;   ACPI\RPI101A   BCM2712 (Pi 5 / CM5), damian5466/rpi5-uefi Bcm2712Peripherals.asi  - untested
@@ -15,7 +21,7 @@ Class       = USB
 ClassGuid   = {36fc9e60-c465-11cf-8056-444553540000}
 Provider    = %Provider%
 CatalogFile = dwc2hcd.cat
-DriverVer   = 12/01/2026,0.1.0.0
+DriverVer   = 12/01/2026,0.8.0.0
 PnpLockdown = 1
 
 [Manufacturer]
@@ -60,8 +66,13 @@ ServiceBinary = %13%\dwc2hcd.sys
 AddReg        = Dwc2_ServiceAddReg
 
 [Dwc2_ServiceAddReg]
-; 1 = start the device but never touch its registers (see src/diag.c)
-HKR, Parameters, DisableHardwareAccess, 0x00010003, 0
+; 1 = start the device inert: no register access, interrupt not connected
+; 2 = arm once (next start may touch the hardware, then back to 1)
+; 0 = normal. Default 1 while the driver is experimental (see src/diag.c);
+; NOCLOBBER keeps an operator's value across reinstalls.
+HKR, Parameters, DisableHardwareAccess, 0x00010003, 1
+; 1 = root port limited to full speed (HS hub runs as FS hub, no split transactions)
+HKR, Parameters, ForceFullSpeed, 0x00010003, 1
 
 [Dwc2_Install.NT.Wdf]
 KmdfService = dwc2hcd, Dwc2_WdfSection

@@ -1,0 +1,89 @@
+diff --git a/common/pi5-mailbox.h b/common/pi5-mailbox.h
+index abb9a1f..014bf77 100644
+--- a/common/pi5-mailbox.h
++++ b/common/pi5-mailbox.h
+@@ -51,6 +51,14 @@ typedef struct {
+ /* Per-connector queries use firmware display IDs internally. Port 0/1 means
+  * the board's HDMI 1/2; callers never select the legacy global framebuffer. */
+ #define IOCTL_PI5_MAILBOX_DISPLAY_QUERY CTL_CODE(FILE_DEVICE_UNKNOWN, 0x853, METHOD_BUFFERED, FILE_READ_DATA)
++/* Kernel-only firmware power-state control (tags 0x20001/0x28001) for one
++ * whitelisted device: id 3, "USB HCD" (the BCM2712 DWC2 controller, ACPI
++ * RPI101A). Set sends state=Value (0/1) without the "wait" bit, as Linux
++ * raspberrypi-power does; Get returns the firmware state word (bit0 on,
++ * bit1 no such device). Uses PI5_MAILBOX_CLOCK_CONTROL / PI5_MAILBOX_RESULT. */
++#define IOCTL_PI5_MAILBOX_POWER_CONTROL CTL_CODE(FILE_DEVICE_UNKNOWN, 0x854, METHOD_BUFFERED, FILE_READ_DATA | FILE_WRITE_DATA)
++enum { Pi5MailboxPowerSet = 1, Pi5MailboxPowerGet = 2 };
++#define PI5_MAILBOX_POWER_USB_HCD 3u
+ enum { Pi5MailboxDisplayEdid = 1, Pi5MailboxDisplayTiming = 2 };
+ typedef struct {
+     uint32_t Version, Operation, Port, Block;
+diff --git a/pi5-mailbox/driver.c b/pi5-mailbox/driver.c
+index d764b47..49b7340 100644
+--- a/pi5-mailbox/driver.c
++++ b/pi5-mailbox/driver.c
+@@ -606,6 +606,42 @@ static void DisplayQuery(DEVICE_CONTEXT *c, WDFREQUEST request, size_t outputLen
+     WdfRequestCompleteWithInformation(request, status, NT_SUCCESS(status) ? sizeof(*output) : 0);
+ }
+ 
++static void PowerControl(DEVICE_CONTEXT *c, WDFREQUEST request, size_t outputLength, size_t inputLength)
++{
++    PI5_MAILBOX_CLOCK_CONTROL q, *input;
++    PI5_MAILBOX_RESULT *output;
++    uint32_t data[2];
++    NTSTATUS status;
++    if (WdfRequestGetRequestorMode(request) != KernelMode) {
++        WdfRequestComplete(request, STATUS_ACCESS_DENIED); return;
++    }
++    if (inputLength != sizeof(q) || outputLength < sizeof(*output)) {
++        WdfRequestComplete(request, STATUS_INVALID_BUFFER_SIZE); return;
++    }
++    status = WdfRequestRetrieveInputBuffer(request, sizeof(q), (PVOID *)&input, NULL);
++    if (!NT_SUCCESS(status)) { WdfRequestComplete(request, status); return; }
++    q = *input;
++    if (q.Version != PI5_MAILBOX_VERSION || q.Id != PI5_MAILBOX_POWER_USB_HCD ||
++        (q.Operation != Pi5MailboxPowerSet && q.Operation != Pi5MailboxPowerGet) ||
++        (q.Operation == Pi5MailboxPowerSet && q.Value > 1) ||
++        (q.Operation == Pi5MailboxPowerGet && q.Value)) {
++        WdfRequestComplete(request, STATUS_INVALID_PARAMETER); return;
++    }
++    status = WdfRequestRetrieveOutputBuffer(request, sizeof(*output), (PVOID *)&output, NULL);
++    if (!NT_SUCCESS(status)) { WdfRequestComplete(request, status); return; }
++    status = Lock(c);
++    if (!NT_SUCCESS(status)) { WdfRequestComplete(request, status); return; }
++    data[0] = q.Id;
++    data[1] = q.Operation == Pi5MailboxPowerSet ? q.Value : 0xffffffffu;
++    status = Transfer(c, q.Operation == Pi5MailboxPowerSet ? 0x28001 : 0x20001, data, sizeof(data));
++    WdfWaitLockRelease(c->Lock);
++    if (NT_SUCCESS(status)) {
++        output->Version = PI5_MAILBOX_VERSION; output->Operation = q.Operation;
++        output->Id = q.Id; output->Value = data[1];
++    }
++    WdfRequestCompleteWithInformation(request, status, NT_SUCCESS(status) ? sizeof(*output) : 0);
++}
++
+ _Use_decl_annotations_
+ void Control(WDFQUEUE queue, WDFREQUEST request, size_t outputLength, size_t inputLength, ULONG code)
+ {
+@@ -623,6 +659,9 @@ void Control(WDFQUEUE queue, WDFREQUEST request, size_t outputLength, size_t inp
+     if (code == IOCTL_PI5_MAILBOX_CLOCK_CONTROL) {
+         ClockControl(c, request, outputLength, inputLength); return;
+     }
++    if (code == IOCTL_PI5_MAILBOX_POWER_CONTROL) {
++        PowerControl(c, request, outputLength, inputLength); return;
++    }
+     if (code != IOCTL_PI5_MAILBOX_QUERY && code != IOCTL_PI5_MAILBOX_STATS) {
+         WdfRequestComplete(request, STATUS_INVALID_DEVICE_REQUEST); return;
+     }
+diff --git a/pi5-mailbox/pi5mailbox.inf b/pi5-mailbox/pi5mailbox.inf
+index d940f38..e113850 100644
+--- a/pi5-mailbox/pi5mailbox.inf
++++ b/pi5-mailbox/pi5mailbox.inf
+@@ -4,7 +4,7 @@ Signature="$WINDOWS NT$"
+ Class=System
+ ClassGuid={4d36e97d-e325-11ce-bfc1-08002be10318}
+ Provider=%Provider%
+-DriverVer=09/27/2026,0.1.0.16
++DriverVer=12/01/2026,0.1.0.17
+ CatalogFile=pi5mailbox.cat
+ PnpLockdown=1
+ [Manufacturer]

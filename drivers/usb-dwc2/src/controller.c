@@ -1,14 +1,11 @@
 /* SPDX-License-Identifier: MIT */
 /*
- * dwc2hcd: UCX controller object.
- *
- * SKELETON: device creation (EVT_UCX_CONTROLLER_USBDEVICE_ADD) is refused,
- * so the hub driver will report "device failed enumeration" for anything
- * plugged in. Implementing UCXUSBDEVICE / UCXENDPOINT is milestone M2.
+ * dwc2hcd: UCX controller object (USB device creation is in usbdevice.c).
  *
  * Copyright (c) 2026 rpi-windows-arm64-drivers contributors.
  */
 
+#include <initguid.h>     /* instantiate the USB capability GUIDs used below */
 #include "dwc2hcd.h"
 
 NTSTATUS
@@ -16,10 +13,6 @@ Dwc2CreateUcxController(_In_ PDWC2_DEVICE Dev)
 {
     UCX_CONTROLLER_CONFIG config;
     WDF_OBJECT_ATTRIBUTES attributes;
-    /* The macro reads MAX_*_STRING_LENGTH characters from each argument. */
-    CHAR vendor[MAX_VENDOR_ID_STRING_LENGTH] = "RPI";
-    CHAR device[MAX_DEVICE_ID_STRING_LENGTH] = "DWC2";
-    CHAR revision[MAX_REVISION_ID_STRING_LENGTH] = "0";
     NTSTATUS status;
 
     UCX_CONTROLLER_CONFIG_INIT(&config, "Synopsys DWC2 USB 2.0 host (BCM27xx)");
@@ -27,8 +20,16 @@ Dwc2CreateUcxController(_In_ PDWC2_DEVICE Dev)
     config.EvtControllerGetCurrentFrameNumber = Dwc2EvtControllerGetCurrentFrameNumber;
     config.EvtControllerUsbDeviceAdd = Dwc2EvtControllerUsbDeviceAdd;
     config.EvtControllerReset = Dwc2EvtControllerReset;
-    /* Reported to the USB stack / USBView; not used for matching. */
-    UCX_CONTROLLER_CONFIG_SET_ACPI_INFO(&config, vendor, device, revision);
+    /*
+     * ParentBusType stays UcxControllerParentBusTypeCustom (set by the INIT
+     * macro). Reported experience with another non-xHCI UCX client on a Pi
+     * is that the ACPI parent bus type (with a 3-character ACPI vendor ID)
+     * kept the root hub from loading; Custom is the known-good choice.
+     * The ID strings are filled in so nothing in UCX sees empty strings.
+     */
+    RtlInitUnicodeString(&config.ManufacturerNameString, L"Synopsys");
+    RtlInitUnicodeString(&config.ModelNameString, L"DWC2");
+    RtlInitUnicodeString(&config.ModelNumberString, L"BCM27xx");
 
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, DWC2_UCX_CONTEXT);
     status = UcxControllerCreate(Dev->Device, &config, &attributes, &Dev->Controller);
@@ -50,18 +51,26 @@ Dwc2EvtControllerQueryUsbCapability(
     PULONG ResultLength)
 {
     UNREFERENCED_PARAMETER(UcxController);
-    UNREFERENCED_PARAMETER(CapabilityType);
     UNREFERENCED_PARAMETER(OutputBufferLength);
     UNREFERENCED_PARAMETER(OutputBuffer);
 
-    /*
-     * M4 will answer GUID_USB_CAPABILITY_CLEAR_TT_BUFFER_ON_ASYNC_TRANSFER_CANCEL
-     * so the hub driver issues CLEAR_TT_BUFFER after a cancelled FS/LS split.
-     */
     *ResultLength = 0;
+    if (RtlCompareMemory(CapabilityType, &GUID_USB_CAPABILITY_DEVICE_CONNECTION_HIGH_SPEED_COMPATIBLE,
+                         sizeof(GUID)) == sizeof(GUID)) {
+        return STATUS_SUCCESS;
+    }
+    /*
+     * Not claimed: GUID_USB_CAPABILITY_CLEAR_TT_BUFFER_ON_ASYNC_TRANSFER_CANCEL
+     * (needs the UcxEndpointNeedToCancelTransfers handshake), chained MDLs,
+     * static streams, function suspend, selective suspend.
+     */
     return STATUS_NOT_SUPPORTED;
 }
 
+/*
+ * HFNUM counts microframes at high speed and frames otherwise and wraps at
+ * 14 bits; Dwc2UpdateFrameExt (called at least every 10 ms) extends it.
+ */
 _Use_decl_annotations_
 NTSTATUS
 Dwc2EvtControllerGetCurrentFrameNumber(
@@ -69,60 +78,41 @@ Dwc2EvtControllerGetCurrentFrameNumber(
     PULONG FrameNumber)
 {
     PDWC2_DEVICE dev = Dwc2GetUcxContext(UcxController)->Dev;
-    ULONG hprt;
-    ULONG frnum;
+    ULONG frames;
+    BOOLEAN hs;
 
-    if (!dev->HwReady) {
+    if (!dev->HwReady || dev->Interrupt == NULL) {
         *FrameNumber = 0;
         return STATUS_DEVICE_NOT_READY;
     }
-    /*
-     * HFNUM.FRNUM counts microframes when the root port runs at high speed
-     * and frames at full/low speed. UCX wants 1 ms frames. The 14-bit HS
-     * counter wraps every 2048 frames; M3 keeps a software extension.
-     */
-    frnum = Dwc2Read(dev, DWC2_HFNUM) & HFNUM_FRNUM_MASK;
-    hprt = Dwc2Read(dev, DWC2_HPRT);
-    if (((hprt & HPRT_PRTSPD_MASK) >> HPRT_PRTSPD_SHIFT) == HPRT_PRTSPD_HIGH) {
-        frnum >>= 3;
-    }
-    *FrameNumber = frnum;
+    Dwc2AcquireHw(dev);
+    Dwc2UpdateFrameExt(dev);
+    hs = (((Dwc2Read(dev, DWC2_HPRT) & HPRT_PRTSPD_MASK) >> HPRT_PRTSPD_SHIFT) == HPRT_PRTSPD_HIGH);
+    frames = hs ? (dev->FrameExt >> 3) : dev->FrameExt;
+    Dwc2ReleaseHw(dev);
+    *FrameNumber = frames;
     return STATUS_SUCCESS;
 }
 
-_Use_decl_annotations_
-NTSTATUS
-Dwc2EvtControllerUsbDeviceAdd(
-    UCXCONTROLLER UcxController,
-    PUCXUSBDEVICE_INFO UcxUsbDeviceInfo,
-    PUCXUSBDEVICE_INIT UsbDeviceInit)
-{
-    PDWC2_DEVICE dev = Dwc2GetUcxContext(UcxController)->Dev;
-
-    UNREFERENCED_PARAMETER(UsbDeviceInit);
-
-    /*
-     * M2: UcxUsbDeviceInitSetEventCallbacks + UcxUsbDeviceCreate; remember
-     * DeviceSpeed, TtHub (UCXUSBDEVICE of the high-speed hub whose TT serves
-     * this FS/LS device, NULL otherwise) and PortPath (TTHubDepth selects
-     * the port on that hub) for HCSPLT.HUBADDR/PRTADDR.
-     */
-    InterlockedIncrement(&dev->UsbDeviceAddCalls);
-    dev->LastDeviceAddSpeed = (ULONG)UcxUsbDeviceInfo->DeviceSpeed;
-    Dwc2Trace("UsbDeviceAdd speed %u depth %u: not implemented (skeleton)",
-              (ULONG)UcxUsbDeviceInfo->DeviceSpeed, UcxUsbDeviceInfo->PortPath.PortPathDepth);
-    WdfWorkItemEnqueue(dev->DiagWorkItem);
-    return STATUS_NOT_IMPLEMENTED;
-}
-
+/*
+ * UCX asks for a reset after a fatal error. M5 will re-initialise the
+ * core; for now: halt every channel and fail what is in flight (the hub
+ * driver re-enumerates afterwards).
+ */
 _Use_decl_annotations_
 VOID
 Dwc2EvtControllerReset(
     UCXCONTROLLER UcxController)
 {
+    PDWC2_DEVICE dev = Dwc2GetUcxContext(UcxController)->Dev;
     UCX_CONTROLLER_RESET_COMPLETE_INFO info;
 
-    /* M5: halt all channels, core soft reset, rebuild FIFO/channel state. */
+    if (dev->HwReady && dev->Interrupt != NULL) {
+        Dwc2AcquireHw(dev);
+        Dwc2HcdHaltAll(dev);
+        Dwc2ReleaseHw(dev);
+        Dwc2XferFailAll(dev, STATUS_NO_SUCH_DEVICE, USBD_STATUS_DEVICE_GONE);
+    }
     UCX_CONTROLLER_RESET_COMPLETE_INFO_INIT(&info, UcxControllerStateLost, TRUE);
     UcxControllerResetComplete(UcxController, &info);
 }

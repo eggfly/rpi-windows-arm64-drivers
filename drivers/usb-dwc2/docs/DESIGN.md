@@ -1,7 +1,13 @@
 # DWC2 USB 2.0 host controller driver: design
 
-Status: **phase 0/1** (research + skeleton). The skeleton builds; it has never
-been loaded on hardware. Everything below marked *(verify)* is an assumption
+Status (2026-12-01): M2-M4 code written (slave-mode engine ported from
+FreeBSD in `src/hcd.c`, UCX glue in `src/usbdevice.c` / `src/xfer.c`), builds
+clean, **never run on hardware**. The 0.1 skeleton bugchecked a CM5 at load
+(cause under investigation); 0.4 added the boot gate described in
+`../README.md`. 0.5 (2026-12-01) adds the full-speed root port policy
+(default: no split transactions on TypixDeck, so M4 is optional there) and an
+optional power-on through Pi5Mailbox; see `POWER_EXPERIMENTS.md` for the
+usb1 firmware results. Earlier text below describes the plan. Everything below marked *(verify)* is an assumption
 that needs a measurement before code depends on it.
 
 Written 2026-12-01.
@@ -265,7 +271,16 @@ Options:
    `ConfigTable.c` does not have it yet). The call happens before the
    mailbox is handed to Windows. Optionally gate it on a setup variable. This
    would live in the repository's `uefi/` directory as a patch
-   (BSD-2-Clause-Patent). **Not built, not flashed.**
+   (BSD-2-Clause-Patent). **Done as
+   [`uefi/edk2-platforms-bcm2712-usb-hcd-power.patch`](../../../uefi/edk2-platforms-bcm2712-usb-hcd-power.patch):
+   built, not flashed.** Id check (2026-12-01): Linux `rpi-6.12.y`
+   `raspberrypi-power.c` registers USB with the *legacy* interface on every
+   SoC (`SET_POWER_STATE` 0x00028001, `RPI_OLD_POWER_DOMAIN_USB` = 3), not the
+   new `SET_DOMAIN_STATE` id (dt index 6 + 1 = 7); the patch uses 3, reads it
+   back with `GET_POWER_STATE`, and tries 7 only if 3 is not reported on. The
+   `usb@480000` node (`bcm2712-ds.dtsi`) needs nothing else: `clocks` is a
+   480 MHz `fixed-clock`, `phys` a `usb-nop-xceiv`, no `resets`. Result in the
+   volatile UEFI variable `UsbHcdPowerStatus`.
 2. Later, for D3/runtime power management: add a narrow "USB domain on/off"
    operation to `Pi5Mailbox.sys` (BSD-2-Clause-Patent, a separate project).
 

@@ -79,6 +79,75 @@
 /* data FIFO n (slave mode): 4 KB windows from 0x1000 */
 #define DWC2_DFIFO(n)           (0x1000 + 0x1000 * (n))
 
+/* GRXSTSR/GRXSTSP (host mode) */
+#define GRXSTS_PKTSTS_MASK      0x001E0000u
+#define GRXSTS_PKTSTS_IN_DATA   (2u << 17)
+#define GRXSTS_PKTSTS_IN_COMPL  (3u << 17)
+#define GRXSTS_PKTSTS_DT_ERROR  (5u << 17)
+#define GRXSTS_PKTSTS_HALTED    (7u << 17)
+#define GRXSTS_DPID_MASK        0x00018000u
+#define GRXSTS_DPID_DATA0       (0u << 15)
+#define GRXSTS_BCNT(x)          (((x) >> 4) & 0x7FFu)
+#define GRXSTS_CHNUM(x)         ((x) & 15u)
+
+/* GNPTXSTS / HPTXSTS */
+#define GNPTXSTS_FSPCAVAIL(x)   ((x) & 0xFFFFu)
+#define GNPTXSTS_QSPCAVAIL(x)   (((x) >> 16) & 0xFFu)
+
+/* HCCHAR(n) */
+#define HCCHAR_CHENA            (1u << 31)
+#define HCCHAR_CHDIS            (1u << 30)
+#define HCCHAR_ODDFRM           (1u << 29)
+#define HCCHAR_DEVADDR_SHIFT    22
+#define HCCHAR_MC_SHIFT         20
+#define HCCHAR_EPTYPE_SHIFT     18
+#define HCCHAR_EPTYPE_MASK      0x000C0000u
+#define HCCHAR_LSPDDEV          (1u << 17)
+#define HCCHAR_EPDIR_IN         (1u << 15)
+#define HCCHAR_EPNUM_SHIFT      11
+#define HCCHAR_MPS_MASK         0x000007FFu
+
+/* HCSPLT(n) */
+#define HCSPLT_SPLTENA          (1u << 31)
+#define HCSPLT_COMPSPLT         (1u << 16)
+#define HCSPLT_XACTPOS_SHIFT    14
+#define HCSPLT_XACTPOS_MASK     0x0000C000u
+#define HCSPLT_XACTPOS_ALL      3u
+#define HCSPLT_HUBADDR_SHIFT    7
+#define HCSPLT_PRTADDR_SHIFT    0
+
+/* HCINT(n) / HCINTMSK(n) */
+#define HCINT_DATATGLERR        (1u << 10)
+#define HCINT_FRMOVRUN          (1u << 9)
+#define HCINT_BBLERR            (1u << 8)
+#define HCINT_XACTERR           (1u << 7)
+#define HCINT_NYET              (1u << 6)
+#define HCINT_ACK               (1u << 5)
+#define HCINT_NAK               (1u << 4)
+#define HCINT_STALL             (1u << 3)
+#define HCINT_AHBERR            (1u << 2)
+#define HCINT_CHHLTD            (1u << 1)
+#define HCINT_XFERCOMPL         (1u << 0)
+/* not a hardware bit: "data of this channel was consumed" (as in FreeBSD) */
+#define HCINT_SOFTWARE_ONLY     (1u << 20)
+#define HCINT_ERRORS            (HCINT_BBLERR | HCINT_XACTERR)
+#define HCINT_RETRY             (HCINT_DATATGLERR | HCINT_FRMOVRUN | HCINT_NAK)
+#define HCINT_DEFAULT_MASK      (HCINT_STALL | HCINT_BBLERR | HCINT_XACTERR | HCINT_NAK | \
+                                 HCINT_ACK | HCINT_NYET | HCINT_CHHLTD | HCINT_FRMOVRUN | \
+                                 HCINT_DATATGLERR)
+
+/* HCTSIZ(n) */
+#define HCTSIZ_PID_SHIFT        29
+#define HCTSIZ_PID_DATA0        0u
+#define HCTSIZ_PID_DATA2        1u
+#define HCTSIZ_PID_DATA1        2u
+#define HCTSIZ_PID_SETUP        3u
+#define HCTSIZ_PKTCNT_SHIFT     19
+#define HCTSIZ_XFERSIZE_SHIFT   0
+
+/* HFIR */
+#define HFIR_FRINT_MASK         0x0000FFFFu
+
 /* GSNPSID: 0x4F54xxxx ("OT" + core release, e.g. 0x4F54280A = 2.80a) */
 #define DWC2_SNPSID_MASK        0xFFFF0000u
 #define DWC2_SNPSID_OT          0x4F540000u

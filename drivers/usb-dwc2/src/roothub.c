@@ -5,7 +5,15 @@
  * Port status is derived from HPRT on every GetPortStatus; change bits are
  * kept in software (the ISR acknowledges the hardware change bits at once).
  * Port power, reset, enable/disable and change clearing are implemented;
- * suspend/resume and test modes are not (skeleton, never run on hardware).
+ * suspend/resume and test modes are not.
+ *
+ * The status-change interrupt transfer (EvtRootHubInterruptTx) is completed
+ * at once with the current change bitmap and is never pended: UCX only
+ * forwards it after UcxRootHubPortChanged (the behaviour another non-xHCI
+ * UCX client relied on), and pending a UCX-owned request would need a
+ * cancel routine on a request this driver did not receive from its own
+ * queue. No request context is used either (UCX request contexts are not
+ * relied on; see the 2026-12-01 boot crash notes in ../README.md).
  *
  * Copyright (c) 2026 rpi-windows-arm64-drivers contributors.
  */
@@ -53,7 +61,6 @@ static EVT_UCX_ROOTHUB_INTERRUPT_TX Dwc2EvtRhInterruptTx;
 static EVT_UCX_ROOTHUB_GET_INFO Dwc2EvtRhGetInfo;
 static EVT_UCX_ROOTHUB_GET_20PORT_INFO Dwc2EvtRhGet20PortInfo;
 static EVT_UCX_ROOTHUB_GET_30PORT_INFO Dwc2EvtRhGet30PortInfo;
-static EVT_WDF_REQUEST_CANCEL Dwc2EvtIntTxCancel;
 
 static PDWC2_DEVICE
 Dwc2RhDev(_In_ UCXROOTHUB RootHub)
@@ -124,9 +131,6 @@ Dwc2CreateRootHub(_In_ PDWC2_DEVICE Dev)
                             Dwc2EvtRhGet20PortInfo,
                             Dwc2EvtRhGet30PortInfo);
 
-    /* Give every root hub request a back pointer, used by the cancel routine. */
-    WDF_OBJECT_ATTRIBUTES_SET_CONTEXT_TYPE(&config.WdfRequestAttributes, DWC2_UCX_CONTEXT);
-
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, DWC2_UCX_CONTEXT);
     status = UcxRootHubCreate(Dev->Controller, &config, &attributes, &Dev->RootHub);
     if (!NT_SUCCESS(status)) {
@@ -145,7 +149,7 @@ Dwc2EvtRhGetInfo(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
 {
     PROOTHUB_INFO info = (PROOTHUB_INFO)Dwc2RequestUrb(Request);    /* Arg1 is the struct */
 
-    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->RootHubRequests);
+    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->Cnt.RootHubRequests);
     if (info == NULL || info->Size < sizeof(ROOTHUB_INFO)) {
         WdfRequestComplete(Request, STATUS_INVALID_PARAMETER);
         return;
@@ -166,7 +170,7 @@ Dwc2EvtRhGet20PortInfo(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
     PROOTHUB_20PORTS_INFO ports = (PROOTHUB_20PORTS_INFO)Dwc2RequestUrb(Request);
     PROOTHUB_20PORT_INFO port;
 
-    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->RootHubRequests);
+    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->Cnt.RootHubRequests);
     if (ports == NULL || ports->NumberOfPorts < DWC2_NUM_ROOT_PORTS ||
         ports->PortInfoSize < sizeof(ROOTHUB_20PORT_INFO) || ports->PortInfoArray == NULL ||
         ports->PortInfoArray[0] == NULL) {
@@ -191,11 +195,9 @@ Dwc2EvtRhGet30PortInfo(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
 {
     PROOTHUB_30PORTS_INFO ports = (PROOTHUB_30PORTS_INFO)Dwc2RequestUrb(Request);
 
-    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->RootHubRequests);
-    /* No USB 3 ports; UCX should not ask since NumberOf30Ports == 0. */
-    if (ports != NULL) {
-        ports->NumberOfPorts = 0;
-    }
+    UNREFERENCED_PARAMETER(ports);
+    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->Cnt.RootHubRequests);
+    /* No USB 3 ports (NumberOf30Ports == 0): nothing to fill in, UCX's structure is left alone. */
     WdfRequestComplete(Request, STATUS_SUCCESS);
 }
 
@@ -208,7 +210,7 @@ Dwc2EvtRhGetHubStatus(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
     PURB urb = Dwc2RequestUrb(Request);
     PULONG buffer;
 
-    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->RootHubRequests);
+    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->Cnt.RootHubRequests);
     buffer = (PULONG)Dwc2ControlBuffer(urb);
     if (buffer == NULL || urb->UrbControlTransferEx.TransferBufferLength < sizeof(ULONG)) {
         Dwc2CompleteUrb(Request, urb, STATUS_INVALID_PARAMETER, USBD_STATUS_INVALID_PARAMETER);
@@ -223,7 +225,7 @@ _Use_decl_annotations_
 static VOID
 Dwc2EvtRhSetHubFeature(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
 {
-    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->RootHubRequests);
+    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->Cnt.RootHubRequests);
     Dwc2CompleteUrb(Request, Dwc2RequestUrb(Request), STATUS_SUCCESS, USBD_STATUS_SUCCESS);
 }
 
@@ -231,7 +233,7 @@ _Use_decl_annotations_
 static VOID
 Dwc2EvtRhClearHubFeature(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
 {
-    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->RootHubRequests);
+    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->Cnt.RootHubRequests);
     Dwc2CompleteUrb(Request, Dwc2RequestUrb(Request), STATUS_SUCCESS, USBD_STATUS_SUCCESS);
 }
 
@@ -240,7 +242,7 @@ static VOID
 Dwc2EvtRhGetPortErrorCount(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
 {
     /* USB 3 only. */
-    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->RootHubRequests);
+    InterlockedIncrement(&Dwc2RhDev(UcxRootHub)->Cnt.RootHubRequests);
     Dwc2CompleteUrb(Request, Dwc2RequestUrb(Request), STATUS_NOT_SUPPORTED, USBD_STATUS_STALL_PID);
 }
 
@@ -256,7 +258,7 @@ Dwc2EvtRhGetPortStatus(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
     PUSHORT buffer;
     ULONG hprt;
 
-    InterlockedIncrement(&dev->RootHubRequests);
+    InterlockedIncrement(&dev->Cnt.RootHubRequests);
     Dwc2SetupFields(urb, &value, &index);
     buffer = (PUSHORT)Dwc2ControlBuffer(urb);
     if ((index & 0xFF) != 1 || buffer == NULL ||
@@ -266,11 +268,12 @@ Dwc2EvtRhGetPortStatus(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
     }
 
     hprt = Dwc2ReadHprtLocked(dev);
+    if (!dev->HwReady) {
+        hprt = HPRT_PRTPWR;     /* inert: powered, nothing connected */
+    }
     if (hprt & HPRT_PRTCONNSTS) {
         status |= PS_CONNECTION;
-        if (dev->DiagStage < Dwc2StagePortConnected) {
-            dev->DiagStage = Dwc2StagePortConnected;
-        }
+        Dwc2DiagStage(dev, Dwc2StagePortConnected);
     }
     if (hprt & HPRT_PRTENA) {
         status |= PS_ENABLE;
@@ -288,6 +291,7 @@ Dwc2EvtRhGetPortStatus(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
         status |= PS_RESET;
     }
     if ((hprt & (HPRT_PRTCONNSTS | HPRT_PRTENA)) == (HPRT_PRTCONNSTS | HPRT_PRTENA)) {
+        Dwc2DiagStage(dev, Dwc2StagePortEnabled);
         switch ((hprt & HPRT_PRTSPD_MASK) >> HPRT_PRTSPD_SHIFT) {
         case HPRT_PRTSPD_HIGH:
             status |= PS_HIGH_SPEED;
@@ -319,14 +323,23 @@ Dwc2EvtRhSetPortFeature(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
     USHORT feature, index;
     NTSTATUS status = STATUS_SUCCESS;
 
-    InterlockedIncrement(&dev->RootHubRequests);
+    InterlockedIncrement(&dev->Cnt.RootHubRequests);
     Dwc2SetupFields(urb, &feature, &index);
     if ((index & 0xFF) != 1) {
         Dwc2CompleteUrb(Request, urb, STATUS_INVALID_PARAMETER, USBD_STATUS_STALL_PID);
         return;
     }
     if (!dev->HwReady) {
-        Dwc2CompleteUrb(Request, urb, STATUS_DEVICE_NOT_READY, USBD_STATUS_DEVICE_GONE);
+        /*
+         * Inert mode: look like a powered port with nothing connected, so
+         * the hub driver settles instead of retrying or asking for a
+         * controller reset. Everything else is refused.
+         */
+        if (feature == PORT_POWER) {
+            Dwc2CompleteUrb(Request, urb, STATUS_SUCCESS, USBD_STATUS_SUCCESS);
+        } else {
+            Dwc2CompleteUrb(Request, urb, STATUS_DEVICE_NOT_READY, USBD_STATUS_DEVICE_GONE);
+        }
         return;
     }
 
@@ -338,6 +351,7 @@ Dwc2EvtRhSetPortFeature(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
         /* Held for DWC2_PORT_RESET_MS, released in Dwc2EvtPortResetTimer. */
         WdfSpinLockAcquire(dev->PortLock);
         dev->PortResetActive = TRUE;
+        dev->PortResetPolls = 0;
         WdfSpinLockRelease(dev->PortLock);
         Dwc2ModifyHprt(dev, HPRT_PRTRST, 0, 0);
         (VOID)WdfTimerStart(dev->PortResetTimer, WDF_REL_TIMEOUT_IN_MS(DWC2_PORT_RESET_MS));
@@ -364,7 +378,7 @@ Dwc2EvtRhClearPortFeature(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
     USHORT feature, index, clear = 0;
     NTSTATUS status = STATUS_SUCCESS;
 
-    InterlockedIncrement(&dev->RootHubRequests);
+    InterlockedIncrement(&dev->Cnt.RootHubRequests);
     Dwc2SetupFields(urb, &feature, &index);
     if ((index & 0xFF) != 1) {
         Dwc2CompleteUrb(Request, urb, STATUS_INVALID_PARAMETER, USBD_STATUS_STALL_PID);
@@ -414,14 +428,25 @@ Dwc2EvtRhClearPortFeature(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
 
 /* ---- status change pipe ---- */
 
-/* Fill the hub status-change bitmap (bit 1 = port 1) and complete. */
+/* Hub status-change bitmap: bit 1 = port 1. */
+_Use_decl_annotations_
 static VOID
-Dwc2CompleteIntTx(_In_ WDFREQUEST Request)
+Dwc2EvtRhInterruptTx(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
 {
+    PDWC2_DEVICE dev = Dwc2RhDev(UcxRootHub);
     PURB urb = Dwc2RequestUrb(Request);
-    struct _URB_BULK_OR_INTERRUPT_TRANSFER *bi = &urb->UrbBulkOrInterruptTransfer;
-    PUCHAR buffer = (PUCHAR)bi->TransferBuffer;
+    struct _URB_BULK_OR_INTERRUPT_TRANSFER *bi;
+    PUCHAR buffer;
+    USHORT change;
 
+    InterlockedIncrement(&dev->Cnt.RootHubRequests);
+    InterlockedIncrement(&dev->Cnt.IntTx);
+    if (urb == NULL) {
+        WdfRequestComplete(Request, STATUS_INVALID_PARAMETER);
+        return;
+    }
+    bi = &urb->UrbBulkOrInterruptTransfer;
+    buffer = (PUCHAR)bi->TransferBuffer;
     if (buffer == NULL && bi->TransferBufferMDL != NULL) {
         buffer = (PUCHAR)MmGetSystemAddressForMdlSafe(bi->TransferBufferMDL,
                                                       NormalPagePriority | MdlMappingNoExecute);
@@ -430,80 +455,26 @@ Dwc2CompleteIntTx(_In_ WDFREQUEST Request)
         Dwc2CompleteUrb(Request, urb, STATUS_INVALID_PARAMETER, USBD_STATUS_INVALID_PARAMETER);
         return;
     }
-    buffer[0] = (UCHAR)(1u << 1);
+    WdfSpinLockAcquire(dev->PortLock);
+    change = dev->PortChange;
+    WdfSpinLockRelease(dev->PortLock);
+    if (change == 0) {
+        InterlockedIncrement(&dev->Cnt.IntTxNoChange);
+    }
+    buffer[0] = (UCHAR)(change != 0 ? (1u << 1) : 0);
     bi->TransferBufferLength = 1;
     Dwc2CompleteUrb(Request, urb, STATUS_SUCCESS, USBD_STATUS_SUCCESS);
-}
-
-_Use_decl_annotations_
-static VOID
-Dwc2EvtIntTxCancel(WDFREQUEST Request)
-{
-    /* Requests carry our context (UCX_ROOTHUB_CONFIG.WdfRequestAttributes). */
-    PDWC2_DEVICE dev = Dwc2GetUcxContext(Request)->Dev;
-    BOOLEAN mine = FALSE;
-
-    WdfSpinLockAcquire(dev->PortLock);
-    if (dev->PendingIntTx == Request) {
-        dev->PendingIntTx = NULL;
-        mine = TRUE;
-    }
-    WdfSpinLockRelease(dev->PortLock);
-    if (mine) {
-        Dwc2CompleteUrb(Request, Dwc2RequestUrb(Request), STATUS_CANCELLED, USBD_STATUS_CANCELED);
-    }
-}
-
-_Use_decl_annotations_
-static VOID
-Dwc2EvtRhInterruptTx(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
-{
-    PDWC2_DEVICE dev = Dwc2RhDev(UcxRootHub);
-    WDFREQUEST previous = NULL;
-    BOOLEAN pending;
-    NTSTATUS status;
-
-    InterlockedIncrement(&dev->RootHubRequests);
-    Dwc2GetUcxContext(Request)->Dev = dev;
-    WdfSpinLockAcquire(dev->PortLock);
-    pending = (dev->PortChange != 0);
-    if (!pending) {
-        status = WdfRequestMarkCancelableEx(Request, Dwc2EvtIntTxCancel);
-        if (NT_SUCCESS(status)) {
-            previous = dev->PendingIntTx;
-            dev->PendingIntTx = Request;
-        }
-    } else {
-        status = STATUS_SUCCESS;
-    }
-    WdfSpinLockRelease(dev->PortLock);
-
-    if (pending) {
-        Dwc2CompleteIntTx(Request);
-    } else if (!NT_SUCCESS(status)) {
-        Dwc2CompleteUrb(Request, Dwc2RequestUrb(Request), status, USBD_STATUS_CANCELED);
-    }
-    /* UCX keeps one outstanding; an older parked one would be a protocol error. */
-    if (previous != NULL && NT_SUCCESS(WdfRequestUnmarkCancelable(previous))) {
-        Dwc2CompleteUrb(previous, Dwc2RequestUrb(previous), STATUS_CANCELLED, USBD_STATUS_CANCELED);
-    }
 }
 
 /* Called at DISPATCH_LEVEL (DPC, reset timer) with USB 2.0 wPortChange bits. */
 VOID
 Dwc2RootHubPortEvent(_In_ PDWC2_DEVICE Dev, _In_ USHORT ChangeBits)
 {
-    WDFREQUEST request;
-
     WdfSpinLockAcquire(Dev->PortLock);
     Dev->PortChange |= ChangeBits;
-    request = Dev->PendingIntTx;
-    Dev->PendingIntTx = NULL;
     WdfSpinLockRelease(Dev->PortLock);
 
-    if (request != NULL && NT_SUCCESS(WdfRequestUnmarkCancelable(request))) {
-        Dwc2CompleteIntTx(request);
-    }
+    InterlockedIncrement(&Dev->Cnt.PortChange);
     if (Dev->RootHub != NULL) {
         UcxRootHubPortChanged(Dev->RootHub);
     }
@@ -514,17 +485,34 @@ VOID
 Dwc2EvtPortResetTimer(WDFTIMER Timer)
 {
     PDWC2_DEVICE dev = Dwc2GetDevice(WdfTimerGetParentObject(Timer));
+    ULONG hprt = 0;
 
+    if (dev->PortResetPolls == 0) {
+        /* end of the 60 ms reset: releasing PRTRST lets the core run the HS chirp */
+        if (dev->HwReady) {
+            Dwc2ModifyHprt(dev, 0, HPRT_PRTRST, 0);
+            Dwc2PortHistory(dev, Dwc2Read(dev, DWC2_HPRT));
+        }
+    }
     if (dev->HwReady) {
-        /* Releasing PRTRST lets the core run the HS chirp and set PRTENA/PRTSPD. */
-        Dwc2ModifyHprt(dev, 0, HPRT_PRTRST, 0);
+        hprt = Dwc2Read(dev, DWC2_HPRT);
+    }
+    /*
+     * Report C_PORT_RESET only once the port is enabled (chirp done, PRTSPD
+     * valid), or after 50 ms of polling, or if the device went away.
+     */
+    if (dev->HwReady && !(hprt & HPRT_PRTENA) && (hprt & HPRT_PRTCONNSTS) &&
+        dev->PortResetPolls < 5) {
+        dev->PortResetPolls++;
+        (VOID)WdfTimerStart(dev->PortResetTimer, WDF_REL_TIMEOUT_IN_MS(10));
+        return;
+    }
+    Dwc2PortHistory(dev, hprt);
+    if (hprt & HPRT_PRTENA) {
+        Dwc2ProgramHfir(dev);
     }
     WdfSpinLockAcquire(dev->PortLock);
     dev->PortResetActive = FALSE;
     WdfSpinLockRelease(dev->PortLock);
-    /*
-     * M1 open point: report C_PORT_RESET only after PRTENA is set (poll a few
-     * ms). The hub driver re-reads the status anyway, so report it now.
-     */
     Dwc2RootHubPortEvent(dev, PC_RESET);
 }

@@ -9,6 +9,8 @@
 *.sh    text eol=lf
 *.py    text eol=lf
 *.patch text eol=lf
+# this one patches edk2 files that use CRLF: keep its bytes exactly (git apply needs the CRs)
+uefi/edk2-platforms-bcm2712-usb-hcd-power.patch -text
 
 # firmware
 *.bin      binary
