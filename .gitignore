@@ -1,68 +1,33 @@
-# Prerequisites
-*.d
-
-# Compiled Object files
-*.slo
-*.lo
-*.o
+# build.ps1 output and intermediates
+/Build/
+Build*/
+.work/
 *.obj
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Linker files
+*.res
+*.pdb
+*.sys
+*.cat
+*.lib
+*.exp
 *.ilk
 
-# Debugger Files
-*.pdb
+# kernel modules / Linux build products
+*.ko
+*.o
+*.mod*
+*.cmd
 
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-*.so.*
+# UEFI build tree (uefi/build_rpi5_uefi.sh)
+uefi_build/
+*.fd
 
-# Fortran module files
-*.mod
-*.smod
+# captures that may contain SSIDs, MACs, handshake frames
+wifi_ref_*/
+*.etl
 
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
-
-# Build directories
-[Bb]uild/
-[Bb]uild-*/
-cmake-build-*/
-
-# CMake generated files
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-Makefile
-install_manifest.txt
-compile_commands.json
-
-# Temporary files
-*.tmp
-*.log
-*.bak
+# editors / OS
+.vs/
+.vscode/
 *.swp
-
-# vcpkg
-vcpkg_installed/
-
-# debug information files
-*.dwo
-
-# test output & cache
-Testing/
-.cache/
+.DS_Store
+Thumbs.db

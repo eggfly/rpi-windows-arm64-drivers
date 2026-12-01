@@ -1,0 +1,36 @@
+/*
+ * PROJECT:     CYW43xx Native 802.11 Miniport (Windows port)
+ * LICENSE:     GPL-3.0-or-later (https://spdx.org/licenses/GPL-3.0-or-later)
+ * PURPOSE:     Version resource
+ */
+#include <winver.h>
+#include <ntverp.h>
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    1,0,0,1
+ PRODUCTVERSION 1,0,0,1
+ FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+ FILEFLAGS      0
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_DRV
+ FILESUBTYPE    VFT2_DRV_NETWORK
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "CYW43455 Windows ARM64 open-source port (based on Calamity/LiberNT)"
+            VALUE "FileDescription",  "CYW43xx SDIO Native 802.11 Wi-Fi miniport"
+            VALUE "FileVersion",      "1.0.0.1"
+            VALUE "InternalName",     "cyw43455"
+            VALUE "LegalCopyright",   "GPL-3.0-or-later; brcmfmac-derived parts ISC"
+            VALUE "OriginalFilename", "cyw43455.sys"
+            VALUE "ProductName",      "CYW43455 Windows port"
+            VALUE "ProductVersion",   "1.0.0.1"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

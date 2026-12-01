@@ -1,0 +1,142 @@
+diff -ruN -x '*.o' -x '*.ko' -x '*.mod*' -x '.*' -x '*.symvers' -x '*.order' a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/bcmsdh.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/bcmsdh.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/bcmsdh.c	2026-08-14 10:59:09.505067331 +0000
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/bcmsdh.c	2026-11-30 14:53:13.154585970 +0000
+@@ -79,6 +79,58 @@
+ 	return IRQ_HANDLED;
+ }
+ 
++int brcmf_sdiolog;
++module_param_named(sdiolog, brcmf_sdiolog, int, 0644);
++MODULE_PARM_DESC(sdiolog, "SDIO trace: 1=reg access, 2=+CMD53 transfers, 3=+payload (64B)");
++
++/* trace_printk: goes to the ftrace ring (sized large by the capture script),
++ * interleaved with the mmc:* tracepoints; printk would overrun during the
++ * firmware download. */
++#define SDLOG(lvl, fmt, ...) do { if (brcmf_sdiolog >= (lvl)) \
++	trace_printk("brcmf-sdio: " fmt "\n", ##__VA_ARGS__); } while (0)
++
++static void brcmf_sdiod_log_data(const char *tag, const u8 *p, uint len)
++{
++	char hex[64 * 3 + 1];
++	uint i, n;
++
++	if (brcmf_sdiolog < 3 || !p || !len)
++		return;
++	n = min_t(uint, len, 64);
++	for (i = 0; i < n; i++)
++		snprintf(hex + i * 3, 4, "%02x ", p[i]);
++	hex[n * 3] = 0;
++	trace_printk("brcmf-sdio: %s%s\n", tag, hex);
++}
++
++u8 brcmf_sdiod_log_rb(struct brcmf_sdio_dev *sdiodev, int fn, u32 addr, int *r)
++{
++	int err = 0;
++	u8 v;
++
++	if (fn == 0)
++		v = sdio_f0_readb(sdiodev->func1, addr, &err);
++	else
++		v = sdio_readb(sdiodev->func1, addr, &err);
++	SDLOG(1, "CMD52 R F%d 0x%05x -> 0x%02x err %d", fn, addr, v, err);
++	if (r)
++		*r = err;
++	return v;
++}
++
++void brcmf_sdiod_log_wb(struct brcmf_sdio_dev *sdiodev, int fn, u32 addr, u8 v, int *r)
++{
++	int err = 0;
++
++	if (fn == 0)
++		sdio_f0_writeb(sdiodev->func1, v, addr, &err);
++	else
++		sdio_writeb(sdiodev->func1, v, addr, &err);
++	SDLOG(1, "CMD52 W F%d 0x%05x <- 0x%02x err %d", fn, addr, v, err);
++	if (r)
++		*r = err;
++}
++
+ static void brcmf_sdiod_ib_irqhandler(struct sdio_func *func)
+ {
+ 	struct brcmf_bus *bus_if = dev_get_drvdata(&func->dev);
+@@ -254,6 +306,8 @@
+ 	addr |= SBSDIO_SB_ACCESS_2_4B_FLAG;
+ 
+ 	data = sdio_readl(sdiodev->func1, addr, &retval);
++	SDLOG(1, "RD32 F1 0x%05x (win 0x%08x) -> 0x%08x err %d", addr,
++	      sdiodev->sbwad, data, retval);
+ 
+ out:
+ 	if (ret)
+@@ -275,6 +329,8 @@
+ 	addr |= SBSDIO_SB_ACCESS_2_4B_FLAG;
+ 
+ 	sdio_writel(sdiodev->func1, data, addr, &retval);
++	SDLOG(1, "WR32 F1 0x%05x (win 0x%08x) <- 0x%08x err %d", addr,
++	      sdiodev->sbwad, data, retval);
+ 
+ out:
+ 	if (ret)
+@@ -306,6 +362,10 @@
+ 		err = -ENOMEDIUM;
+ 	}
+ 
++	SDLOG(2, "CMD53 R F%d 0x%05x len %u (req %u) err %d", func->num, addr,
++	      skb->len, req_sz, err);
++	if (!err)
++		brcmf_sdiod_log_data("rx ", skb->data, skb->len);
+ 	if (err == -ENOMEDIUM)
+ 		brcmf_sdiod_change_state(sdiodev, BRCMF_SDIOD_NOMEDIUM);
+ 
+@@ -323,7 +383,10 @@
+ 	req_sz = skb->len + 3;
+ 	req_sz &= (uint)~3;
+ 
++	brcmf_sdiod_log_data("tx ", skb->data, skb->len);
+ 	err = sdio_memcpy_toio(func, addr, ((u8 *)(skb->data)), req_sz);
++	SDLOG(2, "CMD53 W F%d 0x%05x len %u (req %u) err %d", func->num, addr,
++	      skb->len, req_sz, err);
+ 
+ 	if (err == -ENOMEDIUM)
+ 		brcmf_sdiod_change_state(sdiodev, BRCMF_SDIOD_NOMEDIUM);
+@@ -674,6 +737,7 @@
+ 	u32 sdaddr;
+ 	uint dsize;
+ 
++	SDLOG(1, "RAM %s 0x%08x size %u", write ? "WRITE" : "READ", address, size);
+ 	dsize = min_t(uint, SBSDIO_SB_OFT_ADDR_LIMIT, size);
+ 	pkt = dev_alloc_skb(dsize);
+ 	if (!pkt) {
+diff -ruN -x '*.o' -x '*.ko' -x '*.mod*' -x '.*' -x '*.symvers' -x '*.order' a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/sdio.h b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/sdio.h
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/sdio.h	2026-08-14 10:59:09.512043846 +0000
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/sdio.h	2026-11-30 14:53:13.158070886 +0000
+@@ -321,18 +321,24 @@
+ 
+ /* SDIO device register access interface */
+ /* Accessors for SDIO Function 0 */
++/* 2026-11-30: every accessor goes through a logging helper
++ * (module param sdiolog, see bcmsdh.c) to produce a reference trace for
++ * the Windows CYW43455 port. */
++extern int brcmf_sdiolog;
++u8 brcmf_sdiod_log_rb(struct brcmf_sdio_dev *sdiodev, int fn, u32 addr, int *r);
++void brcmf_sdiod_log_wb(struct brcmf_sdio_dev *sdiodev, int fn, u32 addr, u8 v, int *r);
+ #define brcmf_sdiod_func0_rb(sdiodev, addr, r) \
+-	sdio_f0_readb((sdiodev)->func1, (addr), (r))
++	brcmf_sdiod_log_rb((sdiodev), 0, (addr), (r))
+ 
+ #define brcmf_sdiod_func0_wb(sdiodev, addr, v, ret) \
+-	sdio_f0_writeb((sdiodev)->func1, (v), (addr), (ret))
++	brcmf_sdiod_log_wb((sdiodev), 0, (addr), (v), (ret))
+ 
+ /* Accessors for SDIO Function 1 */
+ #define brcmf_sdiod_readb(sdiodev, addr, r) \
+-	sdio_readb((sdiodev)->func1, (addr), (r))
++	brcmf_sdiod_log_rb((sdiodev), 1, (addr), (r))
+ 
+ #define brcmf_sdiod_writeb(sdiodev, addr, v, ret) \
+-	sdio_writeb((sdiodev)->func1, (v), (addr), (ret))
++	brcmf_sdiod_log_wb((sdiodev), 1, (addr), (v), (ret))
+ 
+ u32 brcmf_sdiod_readl(struct brcmf_sdio_dev *sdiodev, u32 addr, int *ret);
+ void brcmf_sdiod_writel(struct brcmf_sdio_dev *sdiodev, u32 addr, u32 data,

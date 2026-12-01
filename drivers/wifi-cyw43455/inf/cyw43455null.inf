@@ -1,0 +1,39 @@
+; PROJECT:     CYW43455 Windows port
+; LICENSE:     GPL-3.0-or-later (https://spdx.org/licenses/GPL-3.0-or-later)
+; PURPOSE:     Null driver for CYW43455 SDIO function 3 (Bluetooth-over-SDIO).
+;              Raspberry Pi boards run Bluetooth over UART, so FN_3 is unused;
+;              this only stops it from showing as a failed device.
+; COPYRIGHT:   Windows/WDK port 2026, CYW43455 Windows ARM64 port contributors
+;
+; Uses the standard machine.inf NO_DRV sections (no files, null service).
+; If FN_3 then reports Code 10 because sdbus does not allow raw start,
+; remove this package and enable the FN_3 lines in cyw43455sdio.inf.
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGUID   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+DriverVer   = 11/30/2026,1.0.3.8
+CatalogFile = cyw43455null.cat
+PnpLockdown = 1
+
+[Manufacturer]
+%MfgName% = Models,NTarm64
+
+[Models.NTarm64]
+%Fn3Desc% = Null_Install, SD\VID_02D0&PID_4345&FN_3
+%Fn3Desc% = Null_Install, SD\VID_02D0&PID_A9BF&FN_3
+
+[Null_Install.NT]
+Include = machine.inf
+Needs   = NO_DRV
+
+[Null_Install.NT.Services]
+Include = machine.inf
+Needs   = NO_DRV.Services
+
+[Strings]
+ProviderName = "CYW43455 Windows ARM64 open-source port"
+MfgName      = "Broadcom/Cypress (Infineon)"
+Fn3Desc      = "Infineon CYW43455 SDIO Function 3 (unused, null driver)"

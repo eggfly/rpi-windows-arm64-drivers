@@ -1,0 +1,53 @@
+--- a/Platform/RaspberryPi/RPi5/Drivers/RpiPlatformDxe/Peripherals.c	2026-11-30 12:55:55
++++ b/Platform/RaspberryPi/RPi5/Drivers/RpiPlatformDxe/Peripherals.c	2026-11-30 12:56:24
+@@ -17,6 +17,7 @@
+ #include <Library/UefiRuntimeServicesTableLib.h>
+ #include <Protocol/BrcmStbSdhciDevice.h>
+ 
++#include <Library/IoLib.h>
+ #include "Peripherals.h"
+ #include "ConfigTable.h"
+ #include "RpiPlatformDxe.h"
+@@ -94,23 +95,36 @@
+   GpioSetPull (BCM2712_GIO_AON, 5, BCM2712_GPIO_PIN_PULL_UP);
+ 
+   // Route SDIO to Wi-Fi
+-  GpioSetFunction (BCM2712_GIO, 30, GIO_PIN30_ALT_SD2);
++  GpioSetFunction (BCM2712_GIO, 30, IsD0 ? 1 : GIO_PIN30_ALT_SD2);
+   GpioSetPull (BCM2712_GIO, 30, BCM2712_GPIO_PIN_PULL_NONE);
+-  GpioSetFunction (BCM2712_GIO, 31, GIO_PIN31_ALT_SD2);
++  GpioSetFunction (BCM2712_GIO, 31, IsD0 ? 1 : GIO_PIN31_ALT_SD2);
+   GpioSetPull (BCM2712_GIO, 31, BCM2712_GPIO_PIN_PULL_UP);
+-  GpioSetFunction (BCM2712_GIO, 32, GIO_PIN32_ALT_SD2);
++  GpioSetFunction (BCM2712_GIO, 32, IsD0 ? 1 : GIO_PIN32_ALT_SD2);
+   GpioSetPull (BCM2712_GIO, 32, BCM2712_GPIO_PIN_PULL_UP);
+-  GpioSetFunction (BCM2712_GIO, 33, GIO_PIN33_ALT_SD2);
++  GpioSetFunction (BCM2712_GIO, 33, IsD0 ? 1 : GIO_PIN33_ALT_SD2);
+   GpioSetPull (BCM2712_GIO, 33, BCM2712_GPIO_PIN_PULL_UP);
+-  GpioSetFunction (BCM2712_GIO, 34, GIO_PIN34_ALT_SD2);
++  GpioSetFunction (BCM2712_GIO, 34, IsD0 ? 1 : GIO_PIN34_ALT_SD2);
+   GpioSetPull (BCM2712_GIO, 34, BCM2712_GPIO_PIN_PULL_UP);
+-  GpioSetFunction (BCM2712_GIO, 35, GIO_PIN35_ALT_SD2);
++  GpioSetFunction (BCM2712_GIO, 35, IsD0 ? 1 : GIO_PIN35_ALT_SD2);
+   GpioSetPull (BCM2712_GIO, 35, BCM2712_GPIO_PIN_PULL_UP);
+ 
+   // wl_on_reg
+   GpioWrite (BCM2712_GIO, 28, TRUE);
+   GpioSetDirection (BCM2712_GIO, 28, BCM2712_GPIO_PIN_OUTPUT);
+ 
++  // CYW43455-WIFI-PATCH base: the Wi-Fi SDIO host (SDIO2) is never handed to BrcmStbSdhciDxe,
++  // so its config block is left at reset and Windows sdbus (a generic SDHCI driver)
++  // never sees the fixed CYW43455. Program it the way Linux sdhci-brcmstb leaves it.
++  // Reference values read from a CM5 Lite running Linux:
++  //   CTRL=0x80003c03 PIN_SEL=2 CQ_CAP=0x30c8 MAX_50MHZ=0.
++  MmioAndThenOr32 (BCM2712_BRCMSTB_SDIO2_CFG_BASE + 0x0 /* SDIO_CFG_CTRL */,
++                   ~(UINT32)BIT30 /* SDCD_N_TEST_LEV */, BIT31 /* SDCD_N_TEST_EN: force card present */);
++  // Do NOT set the SDIO_CFG_MAX_50MHZ_MODE strap override (0x1AC): Linux only does that
++  // for SDR50/SDR104 hosts; with it set every SDIO response failed.
++  MmioWrite32 (BCM2712_BRCMSTB_SDIO2_CFG_BASE + 0x4C /* SDIO_CFG_CQ_CAPABILITY */, (3 << 12) | 200);
++  MmioAndThenOr32 (BCM2712_BRCMSTB_SDIO2_CFG_BASE + 0x44 /* SDIO_CFG_SD_PIN_SEL */,
++                   ~(UINT32)(BIT1 | BIT0), BIT1 /* SD */);
++
+   return EFI_SUCCESS;
+ }
+ 

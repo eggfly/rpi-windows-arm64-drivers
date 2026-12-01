@@ -1,0 +1,27 @@
+--- a/Platform/RaspberryPi/RPi5/Drivers/RpiPlatformDxe/Peripherals.c	2026-11-30 12:56:24
++++ b/Platform/RaspberryPi/RPi5/Drivers/RpiPlatformDxe/Peripherals.c	2026-11-30 12:56:24
+@@ -90,9 +90,21 @@
+   GpioInitialize (IsD0);
+   DEBUG ((DEBUG_INFO, "GPIO: using BCM2712 %a register layout\n", IsD0 ? "D0" : "C1"));
+ 
+-  // SD card detect
+-  GpioSetFunction (BCM2712_GIO_AON, 5, GIO_AON_PIN5_ALT_SD_CARD_G);
+-  GpioSetPull (BCM2712_GIO_AON, 5, BCM2712_GPIO_PIN_PULL_UP);
++  // CYW43455-WIFI-PATCH antenna: board type from the revision code (bits 4..11):
++  // 0x18 CM5, 0x1A CM5 Lite.
++  if ((((mBoardRevisionCode >> 4) & 0xFF) == 0x18) || (((mBoardRevisionCode >> 4) & 0xFF) == 0x1A)) {
++    // CM5: AON5/6 drive the antenna switch (Linux ant1-hog high, ant2-hog low = PCB antenna).
++    GpioWrite (BCM2712_GIO_AON, 5, TRUE);
++    GpioSetDirection (BCM2712_GIO_AON, 5, BCM2712_GPIO_PIN_OUTPUT);
++    GpioWrite (BCM2712_GIO_AON, 6, FALSE);
++    GpioSetDirection (BCM2712_GIO_AON, 6, BCM2712_GPIO_PIN_OUTPUT);
++    // No card-detect wire on CM5: treat the TF slot like Linux `broken-cd` (force presence).
++    mSdController.IsSlotRemovable = FALSE;
++  } else {
++    // SD card detect
++    GpioSetFunction (BCM2712_GIO_AON, 5, GIO_AON_PIN5_ALT_SD_CARD_G);
++    GpioSetPull (BCM2712_GIO_AON, 5, BCM2712_GPIO_PIN_PULL_UP);
++  }
+ 
+   // Route SDIO to Wi-Fi
+   GpioSetFunction (BCM2712_GIO, 30, IsD0 ? 1 : GIO_PIN30_ALT_SD2);
