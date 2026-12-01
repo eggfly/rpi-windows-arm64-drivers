@@ -42,7 +42,8 @@ Dates: 2026-12-01.
 | Isochronous IN (feedback, 3 B/frame) | ~20,000 packets / 60 kB per 20 s, 0 errors (0.7.2; 0.7.0 lost every IN packet to FRMOVRUN because IN was armed for the current frame) |
 | Device side | ESP32 statistics per 20 s play: 20,033-20,039 packets, ~3.85 MB, no new >1.5 ms gaps |
 
-Audible output and key presses were **not verified** (nobody at the device).
+Audible output was **not verified** (nobody at the device during the run).
+Keyboard and mouse input were confirmed by a person afterwards (0.8).
 A play with the CDC port held open (DTR) was also counted by the device
 (20,039 packets, 3,848,376 B).
 

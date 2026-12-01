@@ -17,9 +17,9 @@ in the Raspberry Pi SoCs, as a **USB 2.0 host** under the Microsoft USB stack
 > (UAC + CDC COM port) and a Lenovo USB receiver (HID mouse) all enumerate
 > and start in Windows; zero transaction errors. Since 0.7 full-speed
 > isochronous streaming works at the packet level (ESP32-S3 UAC2 speaker +
-> feedback, 0 packet errors). **Not verified by a person at the device:**
-> whether key presses reach Windows and whether the speaker actually makes
-> sound.
+> feedback, 0 packet errors). Keyboard and mouse input have been confirmed by a person at the device
+> (0.8). **Not yet confirmed by a person:** whether the speaker actually
+> makes sound.
 > Version 0.1 (the skeleton) **bugchecked a CM5 at load and then at every
 > boot** (2026-12-01; minidump analysis pending). Since 0.4 the driver has a
 > **boot gate**: it refuses the device unless it was explicitly armed for the
