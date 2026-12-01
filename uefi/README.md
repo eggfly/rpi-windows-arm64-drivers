@@ -4,7 +4,7 @@ Shared firmware patches for the drivers in this collection. The main one is
 needed by the Wi-Fi driver
 [`drivers/wifi-cyw43455`](../drivers/wifi-cyw43455/README.md); the others are
 listed under [Files](#files) (DWC2 USB power domain for
-[`drivers/usb-dwc2`](../drivers/usb-dwc2/docs/DESIGN.md), GT911 touch ACPI node).
+[`drivers/usb-dwc2`](../drivers/usb-dwc2/docs/DESIGN.md)).
 
 That driver is a *function* driver. It only loads if
 Microsoft's inbox `sdbus.sys` enumerates the Wi-Fi chip as
@@ -51,7 +51,6 @@ obtained with the base patch.
 | `apply_cm5_wifi_patch.py` | Idempotent patcher for `edk2-platforms/.../RpiPlatformDxe/Peripherals.c` (`--antenna` for the optional part). |
 | `edk2-platforms-cm5-wifi-base.patch` | The same base change as a unified diff (`cd edk2-platforms && patch -p1 < ...`), against the `edk2-platforms` commit pinned by rpi5-uefi `21c5034` (`313a8915`). |
 | `edk2-platforms-cm5-antenna.patch` | The optional antenna change, to apply on top of the base patch. |
-| `edk2-platforms-typixdeck-gt911-acpi.patch` | **Board-specific, untested on hardware.** For the GT911 touch driver [`drivers/touch-gt911`](../drivers/touch-gt911/README.md) on the TypixDeck CM5 carrier: moves I2C1's `PinFunction` from GPIO2/3 to GPIO10/11 and adds `\_SB.RP1B.TPD0` (`TPDK0911`, `I2cSerialBusV2` 0x5D on I2C1 + `GpioInt` GPIO27). Only for boards where GPIO10/11 carry the touch I2C; it removes I2C1 from header pins 3/5. Touches only `AcpiTables/Rp1Peripherals.asi`, so it applies on top of the base patch. |
 | `edk2-platforms-bcm2712-usb-hcd-power.patch` | **Built, untested on hardware.** For [`drivers/usb-dwc2`](../drivers/usb-dwc2/docs/DESIGN.md): at ReadyToBoot (ACPI mode) switches on the firmware power domain of the BCM2712 DWC2 (`USB0`, `RPI101A`), which nothing else in the Windows boot path does. Uses `SET_POWER_STATE` device 3 like Linux `raspberrypi-power.c` does for USB on every SoC, reads it back with `GET_POWER_STATE`, and only falls back to `SET_DOMAIN_STATE` domain 7 if that does not report "on". Adds a boot-time `Property()` member at the end of `RASPBERRY_PI_FIRMWARE_PROTOCOL`. Result in the volatile variable `UsbHcdPowerStatus` (`gRpiPlatformFormSetGuid`). Build switch `-D RPI_USB_HCD_POWER_ON=0/1` (default 1). Applies on pristine `313a8915` and on top of the base patch; no ASL change. |
 | `build_rpi5_uefi.sh` | Clone rpi5-uefi `21c5034` with its pinned submodules, apply the patch, build `RPI_EFI.fd` on aarch64 Linux. |
 

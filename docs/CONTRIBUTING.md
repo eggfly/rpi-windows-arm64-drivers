@@ -10,7 +10,7 @@ driver may add its own (see its README). To add a new driver, read
 ## Most wanted
 
 * New drivers from the [ROADMAP](ROADMAP.md): Bluetooth (CYW43455 UART HCI),
-  RP1 DPI display, GT911 touch; on-board SD / eMMC and the V3D GPU are open
+  RP1 DPI display; on-board SD / eMMC and the V3D GPU are open
   for anyone who wants them.
 
 For the Wi-Fi driver ([`drivers/wifi-cyw43455`](../drivers/wifi-cyw43455/README.md)):

@@ -12,7 +12,7 @@ do it; help welcome).
 | USB 2.0 host: Synopsys DWC2 (UCX) | [`drivers/usb-dwc2`](../drivers/usb-dwc2/README.md) | **skeleton**: builds, never loaded; milestones M1-M6 in [DESIGN.md](../drivers/usb-dwc2/docs/DESIGN.md) | needed for anything behind the CM5/CM4 USB 2.0 OTG pins (e.g. an on-board hub); split transactions (M4) are the hard part |
 | Bluetooth: CYW43455 UART HCI | - | **planned** | same chip as the Wi-Fi; the Pi wires BT to a UART, so this is a separate driver (UART HCI transport for the Windows Bluetooth stack) |
 | Display: RP1 DPI | - | **planned** | a UEFI GOP patch exists but is untested on hardware; it is not in this repository yet |
-| Touch: GT911 (I2C) | [`drivers/touch-gt911`](../drivers/touch-gt911/README.md) | **verified** on CM5 / TypixDeck: chip ID and resolution read, Windows reports a 5-point integrated touch screen; touch accuracy/orientation, multi-touch, sleep and the ACPI/SPB mode **untested** | root-enumerated mode bit-bangs I2C on RP1 GPIO10/11 because every ACPI I2C controller is muxed to header pins that carry DPI on this board; the proper stack needs `uefi/edk2-platforms-typixdeck-gt911-acpi.patch` (untested) |
+| Touch: GT911 (I2C) | - | moved | the TypixDeck-specific GT911 driver (and its ACPI patch) lives in [TypixNode/TypixDeck-windows-drivers](https://github.com/TypixNode/TypixDeck-windows-drivers); a generic ACPI/SPB GT911 driver for other boards would be welcome here |
 | On-board SD / eMMC | - | not started, **community wanted** | |
 | GPU (V3D) | - | not started, **community wanted** | |
 | NVMe SSD boot | - | not working, help wanted | Booting Windows from NVMe on CM5 blue-screens (0x7B / 0xED) even with the community-patched `stornvme`; root cause not found yet. TF card boot is the only verified path |
