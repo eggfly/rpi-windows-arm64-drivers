@@ -15,7 +15,7 @@ README、編譯腳本、INF 檔和授權。
 
 | 板子 | SoC | 狀態 |
 |---|---|---|
-| Compute Module 5（Lite）＋ CM5 IO Board | BCM2712 D0 | **主要目標**；Wi-Fi 驅動在這上面實測通過 |
+| Compute Module 5（Lite） | BCM2712 D0 | **主要目標**；Wi-Fi 在 CM5 IO Board 上實測通過，usb-dwc2 在帶板載 USB 2.0 hub 的 CM5 載板上實測 |
 | Raspberry Pi 5 | BCM2712 | 主要目標；SoC 與程式路徑都跟 CM5 相同，但 Wi-Fi 驅動還沒在上面測過 |
 | Raspberry Pi 4／CM4／Pi 400 | BCM2711 | **未測**（SD host 與 UEFI 都不同） |
 
@@ -26,8 +26,10 @@ README、編譯腳本、INF 檔和授權。
 
 | 功能 | 目錄 | 狀態 | 授權 |
 |---|---|---|---|
-| Wi-Fi：CYW43455（SDIO，NDIS 6.30 Native 802.11 miniport） | [`drivers/wifi-cyw43455`](drivers/wifi-cyw43455/README.zh-TW.md) | **CM5 上可用**：2.4／5 GHz WPA2-PSK、DHCP、2.4 GHz 約 30／15 Mbps；WPA3、睡眠喚醒未測 | GPL-3.0-or-later |
-| USB 2.0 主機：Synopsys DWC2（UCX client，接 CM5/CM4 的 USB 2.0 OTG 腳位） | [`drivers/usb-dwc2`](drivers/usb-dwc2/README.zh-TW.md) | **只有骨架**：可編譯，從未在實機載入；尚不能傳輸（[設計](drivers/usb-dwc2/docs/DESIGN.md)） | MIT（另含 BSD-2-Clause 檔案） |
+| Wi-Fi：CYW43455（SDIO，NDIS 6.30 Native 802.11 miniport） | [`drivers/wifi-cyw43455`](drivers/wifi-cyw43455/README.zh-TW.md) | **CM5 上可用**：2.4 GHz 與 5 GHz（433 Mbps 連線速率）WPA2-PSK 均已實測、DHCP、2.4 GHz 約 30／15 Mbps（5 GHz 吞吐量未量）；WPA3、睡眠喚醒未測 | GPL-3.0-or-later |
+| USB 2.0 主機：Synopsys DWC2（UCX client，接 CM5/CM4 的 USB 2.0 OTG 腳位） | [`drivers/usb-dwc2`](drivers/usb-dwc2/README.zh-TW.md) | **實驗性質**：在 CM5 載板上把 root port 強制成全速時，USB hub、HID 鍵盤／滑鼠、CDC 序列埠和 UAC2 音效裝置都能列舉並啟動；control、bulk、interrupt 與全速 isochronous 傳輸錯誤為 0。**未經人工確認**：按鍵是否進到 Windows、是否實際出聲。高速／split transaction 未測。需要先打開 USB 電源域（見下兩列） | MIT（另含衍生自 FreeBSD 的 BSD-2-Clause 檔案） |
+| Pi5Mailbox 電源控制擴充 | [`drivers/usb-dwc2/pi5mailbox-power`](drivers/usb-dwc2/pi5mailbox-power/README.md) | 給 damian5466/rpi5-windows-drivers `Pi5Mailbox` 的修補：只給核心模式呼叫的 IOCTL，用來打開韌體的「USB」電源域；**上面 usb-dwc2 的結果就是用這條** | BSD-2-Clause-Patent |
+| UEFI 修補（rpi5-uefi／edk2-platforms） | [`uefi/`](uefi/README.md) | CM5 Wi-Fi 基本修補（BCM2712 D0 的 SDIO2 腳位多工＋host 設定）：Wi-Fi 驅動**必需、已實測**；CM5 天線／TF 卡偵測：選用，已編譯、測得較少；開機時打開 DWC2 USB 電源域：**已編譯，未上機測** | BSD-2-Clause-Patent |
 | 藍牙：CYW43455 UART HCI | - | 規劃中 | - |
 | 顯示：RP1 DPI | - | 已有 UEFI GOP 修補，但尚未在實機上測試；還沒放進本存放庫 | - |
 | 觸控：Goodix GT911（I2C，HID 觸控螢幕） | - | 已搬走：屬於特定載板（TypixDeck），現在在 [TypixNode/TypixDeck-windows-drivers](https://github.com/TypixNode/TypixDeck-windows-drivers) | - |
@@ -74,6 +76,8 @@ docs/                     編譯與安裝指南、參與貢獻、路線圖、新
 
 * [`drivers/wifi-cyw43455/`](drivers/wifi-cyw43455/README.zh-TW.md)：
   GPL-3.0-or-later，因為它衍生自 GPL 程式碼；`fw/` 裡的韌體檔沿用各原廠的再散布條款。
+* [`drivers/usb-dwc2/`](drivers/usb-dwc2/README.zh-TW.md)：MIT，但衍生自 FreeBSD `dwc_otg`
+  的檔案是 BSD-2-Clause（保留原聲明），Pi5Mailbox 修補是 BSD-2-Clause-Patent；見該目錄的 `NOTICE.md`。
 * [`uefi/`](uefi/README.md)：BSD-2-Clause-Patent（[uefi/LICENSE](uefi/LICENSE)），
   與 edk2 相同。
 
@@ -92,6 +96,10 @@ docs/                     編譯與安裝指南、參與貢獻、路線圖、新
   UEFI 韌體。
 * [CalamityNT/Calamity](https://github.com/CalamityNT/Calamity)（ReactOS 分支，
   作者 Ahmed ARIF）：CYW43455 驅動程式碼的來源。
+* [damian5466/rpi5-windows-drivers](https://github.com/damian5466/rpi5-windows-drivers)：
+  `Pi5Mailbox`，由 `drivers/usb-dwc2/pi5mailbox-power/` 的修補擴充。
+* FreeBSD `dwc_otg`（Hans Petter Selasky、Daisuke Aoyama、Aleksandr Rybalko）：
+  DWC2 host channel 引擎的來源。
 * Linux `brcmfmac`（ISC 授權部分）與 Raspberry Pi Linux 核心：行為參考。
 
 商標：Raspberry Pi 是 Raspberry Pi Ltd 的商標；Microsoft 與 Windows 是 Microsoft
