@@ -32,7 +32,7 @@ README、編譯腳本、INF 檔和授權。
 | 觸控：GT911（I2C） | - | 規劃中 | - |
 | 板載 SD／eMMC | - | 尚未開始，歡迎社群參與 | - |
 | GPU（V3D） | - | 尚未開始，歡迎社群參與 | - |
-| NVMe SSD（M.2／PCIe） | - | **不需要驅動**：Windows 內建的 `stornvme` 就能用 | - |
+| NVMe SSD（M.2／PCIe）開機 | - | **目前不行**：CM5 從 NVMe 開 Windows 會藍屏（0x7B／0xED），換上社群修補版 `stornvme` 也一樣；目前只有 TF 卡開機驗證過。徵求協助 | - |
 
 只有已經存在的驅動才有目錄。規劃與徵求協助的項目見
 [docs/ROADMAP.md](docs/ROADMAP.md)。

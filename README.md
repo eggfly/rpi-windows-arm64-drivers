@@ -35,7 +35,7 @@ setup and adds drivers on top of it.
 | Touch: GT911 (I2C) | - | planned | - |
 | On-board SD / eMMC | - | not started, community wanted | - |
 | GPU (V3D) | - | not started, community wanted | - |
-| NVMe SSD (M.2 / PCIe) | - | **no driver needed**: Windows' inbox `stornvme` works | - |
+| NVMe SSD (M.2 / PCIe) boot | - | **not working here**: booting Windows from NVMe on CM5 blue-screens (0x7B / 0xED) even with the community-patched `stornvme`; TF card is the only boot path verified so far. Help wanted | - |
 
 Only drivers that exist have a directory. Plans and help-wanted items are in
 [docs/ROADMAP.md](docs/ROADMAP.md).

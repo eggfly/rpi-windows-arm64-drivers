@@ -14,7 +14,7 @@ do it; help welcome).
 | Touch: GT911 (I2C) | - | **planned** | |
 | On-board SD / eMMC | - | not started, **community wanted** | |
 | GPU (V3D) | - | not started, **community wanted** | |
-| NVMe SSD | - | no driver needed | Windows' inbox `stornvme` works with M.2 / PCIe NVMe SSDs |
+| NVMe SSD boot | - | not working, help wanted | Booting Windows from NVMe on CM5 blue-screens (0x7B / 0xED) even with the community-patched `stornvme`; root cause not found yet. TF card boot is the only verified path |
 
 How to add one: [ADDING_A_DRIVER.md](ADDING_A_DRIVER.md).
 
