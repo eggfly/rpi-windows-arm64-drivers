@@ -30,7 +30,9 @@ CM5 IO Board**、Windows 11 ARM64 build **26200** 上實測：
 | DHCP、一般 IP 通訊 | 正常 |
 | 傳輸速度（區網、2.4 GHz、連線速率 72 Mbps） | 下載約 30 Mbps／上傳約 15 Mbps |
 | 穩定度 | 傳輸 86 MB，錯誤 0、丟棄 0、SDIO 錯誤 0 |
-| 5 GHz、WPA3、斷線重連、開機自動連線、睡眠喚醒 | 尚未測試 |
+| **WPA2-PSK／AES，5 GHz**（2 台 AP，連線速率 433 Mbps） | **正常**；傳輸速度未測 |
+| 手動在已儲存的網路間切換（2.4 GHz ↔ 5 GHz） | 正常 |
+| WPA3、開機自動連線、睡眠喚醒 | 尚未測試 |
 | Raspberry Pi 5、Pi 4／CM4、Pi 3B+ | 尚未測試 |
 | 藍牙 | 不屬於本驅動（Pi 的藍牙走 UART；規劃為另一個驅動） |
 
@@ -91,7 +93,8 @@ Linux 參考記錄在 [docs/LINUX_REFERENCE.md](docs/LINUX_REFERENCE.md)；開�
 
 * 只在 CM5 ＋ CM5 IO Board 上測過。Pi 5 理論上走同一條路但未測；Pi 4／CM4／
   Pi 3B+ 的 SD host 不同，未測。
-* 未測：5 GHz、WPA3、斷線重連、開機自動連線、睡眠喚醒。
+* 未測：WPA3、5 GHz 傳輸速度、開機自動連線、睡眠喚醒。
+* 回報給 Windows 的 PHY 類型固定是 802.11n，5 GHz 也一樣（只影響顯示）。
 * 每 10 ms 輪詢（F1 卡中斷從未觸發）、F2 byte 模式、主機端沒有 TX glom：
   吞吐量低於 Linux（同晶片 40–50 Mbps）。
 * MAC 位址由驅動產生（穩定、本地管理位址）：晶片 OTP 裡只有 Broadcom 預設值。
@@ -117,7 +120,7 @@ Linux 參考記錄在 [docs/LINUX_REFERENCE.md](docs/LINUX_REFERENCE.md)；開�
 
 ## 參與貢獻
 
-非常歡迎其他板子的測試回報，以及中斷、WL_REG_ON、5 GHz、WPA3、WiFiCx 移植等方面
+非常歡迎其他板子的測試回報，以及中斷、WL_REG_ON、WPA3、WiFiCx 移植等方面
 的工作。回報要附哪些資料（以及哪些要先遮掉）請看
 [../../docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md)。
 

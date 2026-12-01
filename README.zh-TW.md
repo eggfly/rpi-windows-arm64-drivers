@@ -26,7 +26,7 @@ README、編譯腳本、INF 檔和授權。
 
 | 功能 | 目錄 | 狀態 | 授權 |
 |---|---|---|---|
-| Wi-Fi：CYW43455（SDIO，NDIS 6.30 Native 802.11 miniport） | [`drivers/wifi-cyw43455`](drivers/wifi-cyw43455/README.zh-TW.md) | **CM5 上可用**：2.4 GHz WPA2-PSK、DHCP、約 30／15 Mbps；5 GHz、WPA3、睡眠喚醒未測 | GPL-3.0-or-later |
+| Wi-Fi：CYW43455（SDIO，NDIS 6.30 Native 802.11 miniport） | [`drivers/wifi-cyw43455`](drivers/wifi-cyw43455/README.zh-TW.md) | **CM5 上可用**：2.4／5 GHz WPA2-PSK、DHCP、2.4 GHz 約 30／15 Mbps；WPA3、睡眠喚醒未測 | GPL-3.0-or-later |
 | 藍牙：CYW43455 UART HCI | - | 規劃中 | - |
 | 顯示：RP1 DPI | - | 已有 UEFI GOP 修補，但尚未在實機上測試；還沒放進本存放庫 | - |
 | 觸控：GT911（I2C） | - | 規劃中 | - |

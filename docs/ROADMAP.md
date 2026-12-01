@@ -48,7 +48,7 @@ Test reports for any of these are the most useful contribution right now
 | Item | Status | Notes |
 |---|---|---|
 | WPA2-PSK (AES) on 2.4 GHz | **verified** | |
-| 5 GHz | **untested** | firmware/CLM support it; country setting may matter (`CountryCode`) |
+| WPA2-PSK (AES) on 5 GHz | **verified** (2 APs, 433 Mbps link) | throughput not measured; PHY type is always reported to Windows as 802.11n; country setting may matter (`CountryCode`) |
 | WPA3-SAE | **untested** | firmware has SAE offload; ExtSTA attributes currently advertise open + WPA/WPA2-PSK only |
 | Open networks, WPA2-Enterprise | **untested** | |
 | Disconnect / roaming / reconnect | **untested** | |

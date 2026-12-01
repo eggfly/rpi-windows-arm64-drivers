@@ -29,7 +29,7 @@ setup and adds drivers on top of it.
 
 | Function | Directory | Status | Licence |
 |---|---|---|---|
-| Wi-Fi: CYW43455 over SDIO (NDIS 6.30 Native 802.11 miniport) | [`drivers/wifi-cyw43455`](drivers/wifi-cyw43455/README.md) | **works on CM5**: WPA2-PSK on 2.4 GHz, DHCP, ~30/15 Mbps; 5 GHz, WPA3, sleep/resume untested | GPL-3.0-or-later |
+| Wi-Fi: CYW43455 over SDIO (NDIS 6.30 Native 802.11 miniport) | [`drivers/wifi-cyw43455`](drivers/wifi-cyw43455/README.md) | **works on CM5**: WPA2-PSK on 2.4 and 5 GHz, DHCP, ~30/15 Mbps on 2.4 GHz; WPA3, sleep/resume untested | GPL-3.0-or-later |
 | Bluetooth: CYW43455 UART HCI | - | planned | - |
 | Display: RP1 DPI | - | a UEFI GOP patch exists but is untested on hardware; not in this repository yet | - |
 | Touch: GT911 (I2C) | - | planned | - |

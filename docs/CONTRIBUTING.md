@@ -18,7 +18,7 @@ For the Wi-Fi driver ([`drivers/wifi-cyw43455`](../drivers/wifi-cyw43455/README.
 1. **Test reports** on Raspberry Pi 5, Pi 4 / CM4 / Pi 400, Pi 3B+ (see the
    board table in [ROADMAP.md](ROADMAP.md)), and on CM5 with other carrier
    boards.
-2. **5 GHz, WPA3-SAE, reconnect after disconnect / sleep, auto-connect at
+2. **WPA3-SAE, 5 GHz throughput, reconnect after sleep, auto-connect at
    boot** on any supported board.
 3. **WL_REG_ON reset** before sdbus re-initialises the card (UEFI/ACPI or a
    driver), so that a failed function START or a driver restart no longer
