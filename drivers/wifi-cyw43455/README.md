@@ -86,7 +86,8 @@ Full instructions, registry settings and firmware lookup:
   poll for ~96 s for a ready bit that only appears once the firmware runs; the
   failed start makes sdbus re-initialise the card at 3.3 V, and because
   Windows never toggles WL_REG_ON the chip (already at 1.8 V) is gone until the
-  next cold boot.
+  next cold boot. (An earlier helper driver for FN_2, `cyw43455sdio`, was
+  removed for this reason; FN_3 gets only a null driver.)
 * Odd-length byte-mode CMD53 writes time out in sdbus; they are padded to a
   multiple of 4, as brcmfmac does.
 * Real Windows `nwifi.sys` needs `NDIS_MINIPORT_ADAPTER_NATIVE_802_11_ATTRIBUTES`,

@@ -80,6 +80,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File drivers\wifi-cyw43455\tools\
 * **FN_2 絕對不能掛驅動**：sdbus 在 PDO 啟動時會打開 F2，然後輪詢約 96 秒等一個
   要韌體跑起來才會出現的 ready 位元；啟動失敗後 sdbus 會用 3.3 V 重新初始化整張
   卡，而 Windows 從來不切 WL_REG_ON，已經在 1.8 V 的晶片就會消失，直到下次冷開機。
+  （早期掛在 FN_2 的輔助驅動 `cyw43455sdio` 因此已移除；FN_3 只掛 null driver。）
 * 奇數長度的 byte 模式 CMD53 寫入會讓 sdbus 逾時；照 brcmfmac 的做法補到 4 的倍數。
 * 真正的 Windows `nwifi.sys` 需要：註冊 `NDIS_MINIPORT_ADAPTER_NATIVE_802_11_ATTRIBUTES`、
   以 METHOD 形式處理 `OID_DOT11_RESET_REQUEST`、一批 ExtSTA OID、reset／掃描時

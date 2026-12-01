@@ -40,8 +40,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File drivers\wifi-cyw43455\tools\
 The script signs `cyw43455.sys`, regenerates and signs the catalogs, and runs
 `pnputil /add-driver <inf> /install` for **`cyw43455null.inf`** (FN_3) and
 **`cyw43455.inf`** (FN_1, miniport + firmware to
-`%SystemRoot%\System32\drivers\brcm\`). It does **not** install
-`cyw43455sdio.inf`.
+`%SystemRoot%\System32\drivers\brcm\`). Nothing is installed on FN_2.
 
 Manual equivalent:
 
@@ -116,8 +115,6 @@ adapter (or reboot) for them to take effect - mind section 3.
 | `F2ReadyTimeoutMs` | 3000 | Like brcmfmac `BRCMF_WAIT_F2RDY`. |
 | `ClockTimeoutMs` | 1000 | ALP/HT availability wait. |
 | `VerifyDownload` | 1 | Read back firmware and NVRAM after download. |
-| `UseF2Transport` | 0 | 1 = send F2 traffic through `cyw43455sdio` on FN_2 (experimental; see DESIGN.md). |
-| `TransportWaitMs` | 10000 | How long to wait for the `cyw43455sdio` transport when it is used. |
 | `DiagEnable` | 1 | Write `Diag*` values. |
 | `GeneratedMacAddress` | (written by driver) | Stable generated locally administered MAC; delete to regenerate. |
 

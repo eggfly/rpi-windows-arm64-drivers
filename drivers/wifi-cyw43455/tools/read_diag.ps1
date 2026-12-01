@@ -39,7 +39,6 @@ function Show-Key([string]$Path, [string]$Title) {
 
 $classes = @{
     'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}' = 'Net (miniport)'
-    'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e97d-e325-11ce-bfc1-08002be10318}' = 'System (optional cyw43455sdio transport)'
 }
 foreach ($c in $classes.Keys) {
     Get-ChildItem $c -ErrorAction SilentlyContinue | ForEach-Object {

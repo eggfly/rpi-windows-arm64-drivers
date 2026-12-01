@@ -4,11 +4,9 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Dir <build output dir>
 #   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 #
-# -Dir is the directory given to build.ps1 -Output (it contains cyw43455\,
-# cyw43455null\ and cyw43455sdio\). Only cyw43455 (FN_1 miniport) and
-# cyw43455null (FN_3) are installed. cyw43455sdio binds FN_2 and must not be
-# installed in the default configuration (see drivers/wifi-cyw43455/docs/DESIGN.md); -IncludeF2Transport
-# overrides that for experiments.
+# -Dir is the directory given to build.ps1 -Output (it contains cyw43455\ and
+# cyw43455null\). cyw43455 binds FN_1 (miniport), cyw43455null binds FN_3.
+# FN_2 must never get a driver (see drivers/wifi-cyw43455/docs/DESIGN.md).
 #
 # Signing: every .sys is re-signed and each package catalog is regenerated and
 # signed with the local test certificate created by tools/new_test_cert.ps1
@@ -23,7 +21,6 @@ param(
     [string]$Dir = '',
     [string]$CertSubject = 'CN=CYW43455 Test Driver Signing',
     [string]$LogDir = "$env:ProgramData\cyw43455",
-    [switch]$IncludeF2Transport,
     [switch]$Uninstall
 )
 $ErrorActionPreference = 'Stop'
@@ -53,7 +50,6 @@ L "packages in $Dir, certificate $($cert.Thumbprint)"
 
 # FN_3 null driver first, then the miniport.
 $names = @('cyw43455null', 'cyw43455')
-if ($IncludeF2Transport) { $names += 'cyw43455sdio'; L 'WARNING: also installing cyw43455sdio on FN_2 (experimental)' }
 
 foreach ($name in $names) {
     $pkg = Join-Path $Dir $name

@@ -29,7 +29,9 @@ Output (`Build` = the `-Output` directory):
 |---|---|---|
 | `Build\cyw43455\` | `cyw43455.sys` (+ `.pdb`), `cyw43455.inf`, `cyw43455.cat`, `fw\*` | **yes** (FN_1) |
 | `Build\cyw43455null\` | `cyw43455null.inf`, `cyw43455null.cat` | **yes** (FN_3) |
-| `Build\cyw43455sdio\` | `cyw43455sdio.sys` (+ `.pdb`), `.inf`, `.cat` | **no** (optional FN_2 transport, see [DESIGN.md](DESIGN.md)) |
+
+Nothing is built for FN_2: that function must never get a driver
+([DESIGN.md](DESIGN.md), section 2).
 
 The script prints each file with its size and, for `.sys`, the PE machine
 type (`0xAA64` = ARM64).

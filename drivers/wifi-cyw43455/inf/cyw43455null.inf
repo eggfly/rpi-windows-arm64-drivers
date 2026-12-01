@@ -6,8 +6,7 @@
 ; COPYRIGHT:   Windows/WDK port 2026, CYW43455 Windows ARM64 port contributors
 ;
 ; Uses the standard machine.inf NO_DRV sections (no files, null service).
-; If FN_3 then reports Code 10 because sdbus does not allow raw start,
-; remove this package and enable the FN_3 lines in cyw43455sdio.inf.
+; Never install this (or any) package on FN_2: see docs/DESIGN.md.
 
 [Version]
 Signature   = "$WINDOWS NT$"

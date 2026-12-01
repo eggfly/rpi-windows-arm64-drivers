@@ -65,12 +65,14 @@ INFs as well; only `4345` has been tested.)
 * FN_3 gets a null driver only so Device Manager does not show a failed
   device; F3 has no ready-polling problem.
 
-`cyw43455sdio.sys` / `cyw43455sdio.inf` is the earlier two-driver design
-(transport driver on one function, miniport on the other). It is still built
-and selectable with the registry value `UseF2Transport=1` (miniport sends F2
-traffic through the transport bound to FN_2), but in the default setup it is
-**not installed**. The miniport detects which function it is bound to from
-`SDP_FUNCTION_NUMBER` (`DiagLocalFunction` / `DiagSvcLocalFn`).
+An earlier two-driver design (a helper transport driver `cyw43455sdio.sys`
+bound to FN_2 next to the miniport) was removed from this repository: with
+Microsoft sdbus *any* driver on FN_2 makes sdbus enable F2 at PDO start and
+wait for IORdy, which can only succeed after the firmware download, and the
+failed start makes the whole chip disappear until a cold boot. The rule is
+therefore: miniport on FN_1, null driver on FN_3, **nothing on FN_2**. The
+miniport still reports the function it is bound to (`SDP_FUNCTION_NUMBER`,
+`DiagLocalFunction` / `DiagSvcLocalFn`; 1 is the only supported value).
 
 ## 3. The card re-initialisation trap (WL_REG_ON)
 
@@ -319,7 +321,6 @@ empty, all calls become no-op macros). Every stage is also printed with
 | `DiagBss00`..`DiagBss15` | BSS cache snapshot (`ssid ch rssi khz ie age cap`) - contains nearby network names, redact before sharing |
 | `DiagPacketFilter`, `DiagDot11PacketFilter` | last packet filters set |
 | `GeneratedMacAddress` | generated MAC (delete to regenerate) |
-| FN-side transport (only with `cyw43455sdio`): `DiagF1Stage`, `DiagF1Status` | 10 AddDevice, 20 sdbus, 25 started, 30 F1 enabled, 35 F1 disabled |
 
 Two ETW providers were the other main tools:
 `Microsoft-Windows-SDBus` (every CMD52/CMD53 sdbus itself issues, including

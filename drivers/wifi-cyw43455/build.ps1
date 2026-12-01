@@ -3,11 +3,10 @@
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File drivers\wifi-cyw43455\build.ps1 -Output C:\build\wifi-cyw43455
 #
-# Produces three driver packages under -Output:
+# Produces two driver packages under -Output:
 #   cyw43455\      cyw43455.sys + cyw43455.inf + cyw43455.cat + fw\*   (FN_1, NDIS miniport)  <- install
 #   cyw43455null\  cyw43455null.inf + .cat                             (FN_3, null driver)    <- install
-#   cyw43455sdio\  cyw43455sdio.sys + .inf + .cat                      (FN_2, optional F2 transport;
-#                                                                      do NOT install by default)
+# FN_2 must never get a driver (see drivers/wifi-cyw43455/docs/DESIGN.md).
 # -Output is mandatory: under Windows PowerShell 5.1 $PSScriptRoot is empty
 # inside param() defaults (see drivers/wifi-cyw43455/docs/BUILD.md).
 [CmdletBinding()]
@@ -102,19 +101,12 @@ try {
     Invoke-Vc ($rc + ' /fo cyw43455.res cyw43455.rc') 'cyw43455 resources'
     Invoke-Vc ($link + ' /OUT:cyw43455.sys /PDB:cyw43455.pdb ' + $mini.Replace('.c', '.obj') +
                ' cyw43455.res ndis.lib sdbus.lib ntoskrnl.lib hal.lib BufferOverflowFastFailK.lib') 'cyw43455 link'
-
-    # Optional SDIO function transport (plain WDM; FN_2 only with UseF2Transport=1)
-    Invoke-Vc ($common + ' /Fdcyw43455sdio.pdb /c cyw43455sdio.c') 'cyw43455sdio compile'
-    Invoke-Vc ($rc + ' /fo cyw43455sdio.res cyw43455sdio.rc') 'cyw43455sdio resources'
-    Invoke-Vc ($link + ' /OUT:cyw43455sdio.sys /PDB:cyw43455sdio.pdb cyw43455sdio.obj cyw43455sdio.res' +
-               ' sdbus.lib ntoskrnl.lib hal.lib BufferOverflowFastFailK.lib') 'cyw43455sdio link'
 } finally {
     Pop-Location
 }
 
 $packages = @(
     @{ Name = 'cyw43455';     Sys = 'cyw43455.sys';     Inf = 'cyw43455.inf';     Fw = $true  },
-    @{ Name = 'cyw43455sdio'; Sys = 'cyw43455sdio.sys'; Inf = 'cyw43455sdio.inf'; Fw = $false },
     @{ Name = 'cyw43455null'; Sys = $null;              Inf = 'cyw43455null.inf'; Fw = $false }
 )
 foreach ($p in $packages) {
