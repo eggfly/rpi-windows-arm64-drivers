@@ -1,0 +1,77 @@
+; SPDX-License-Identifier: MIT
+;
+; dwc2hcd.inf - Synopsys DWC2 USB 2.0 host controller (UCX client), ARM64.
+; SKELETON: identifies the core and reports the root port; it cannot
+; enumerate USB devices yet. Never installed on hardware so far.
+;
+; Hardware IDs (see README "Hardware IDs"):
+;   ACPI\RPI101A   BCM2712 (Pi 5 / CM5), damian5466/rpi5-uefi Bcm2712Peripherals.asi  - untested
+;   ACPI\BCM2848   BCM2711/BCM2837 (Pi 4 / CM4 / Pi 3), edk2-platforms GpuDevs.asl  - untested
+;   ACPI\DWC_OTG   _CID used by the Pi 3 UEFI (and bound by the MCCI driver)          - untested
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = USB
+ClassGuid   = {36fc9e60-c465-11cf-8056-444553540000}
+Provider    = %Provider%
+CatalogFile = dwc2hcd.cat
+DriverVer   = 12/01/2026,0.1.0.0
+PnpLockdown = 1
+
+[Manufacturer]
+%Mfg% = Models, NTarm64.10.0
+
+[Models.NTarm64.10.0]
+%Dwc2.DeviceDesc% = Dwc2_Install, ACPI\RPI101A
+%Dwc2.DeviceDesc% = Dwc2_Install, ACPI\BCM2848
+%Dwc2.DeviceDesc% = Dwc2_Install, ACPI\DWC_OTG
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[SourceDisksFiles]
+dwc2hcd.sys = 1
+
+[DestinationDirs]
+Dwc2_CopyFiles = 13
+
+[Dwc2_Install.NT]
+CopyFiles = Dwc2_CopyFiles
+
+[Dwc2_CopyFiles]
+dwc2hcd.sys
+
+[Dwc2_Install.NT.HW]
+AddReg = Dwc2_HwAddReg
+
+[Dwc2_HwAddReg]
+; no USB selective suspend of the controller while it is experimental
+HKR,, "DeviceIdleEnabled", 0x00010001, 0
+
+[Dwc2_Install.NT.Services]
+AddService = dwc2hcd, 0x00000002, Dwc2_Service
+
+[Dwc2_Service]
+DisplayName   = %Dwc2.ServiceDesc%
+ServiceType   = 1               ; SERVICE_KERNEL_DRIVER
+StartType     = 3               ; SERVICE_DEMAND_START (PnP)
+ErrorControl  = 1               ; SERVICE_ERROR_NORMAL
+ServiceBinary = %13%\dwc2hcd.sys
+AddReg        = Dwc2_ServiceAddReg
+
+[Dwc2_ServiceAddReg]
+; 1 = start the device but never touch its registers (see src/diag.c)
+HKR, Parameters, DisableHardwareAccess, 0x00010003, 0
+
+[Dwc2_Install.NT.Wdf]
+KmdfService = dwc2hcd, Dwc2_WdfSection
+
+[Dwc2_WdfSection]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+Provider          = "rpi-windows-arm64-drivers"
+Mfg               = "Synopsys DWC2 (Broadcom BCM27xx)"
+DiskName          = "DWC2 USB host controller driver disk"
+Dwc2.DeviceDesc   = "DWC2 USB 2.0 Host Controller (experimental)"
+Dwc2.ServiceDesc  = "DWC2 USB 2.0 Host Controller (experimental)"
