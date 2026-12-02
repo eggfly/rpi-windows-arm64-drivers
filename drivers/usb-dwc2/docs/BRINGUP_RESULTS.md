@@ -59,3 +59,19 @@ A play with the CDC port held open (DTR) was also counted by the device
 * Not tested: low-speed devices behind the FS hub (none present),
   `ForceFullSpeed = 0` (high speed + splits), surprise removal, D3, Driver
   Verifier.
+
+## Nested hubs and a high-speed-only webcam (0.8.1)
+
+* Up to 0.8 the root port reported `ROOTHUB_20PORT_INFO.HubDepth = 1`. The
+  field is the hub depth *limit*, so USBHUB3 refused any hub behind the
+  first one ("Too many USB hubs", Code 10). 0.8.1 reports 5 (USB 2.0).
+* With 0.8.1 a webcam with a built-in hub (1A86:8091 hub, 0C45:636F camera,
+  separate UAC function) enumerates behind the FE2.1: hub, camera node and
+  the camera's speaker/microphone endpoints all OK, audio regression clean.
+* At full speed this camera's configuration has **only the VideoControl
+  interface** (no VideoStreaming interface, no formats): no video is
+  possible with `ForceFullSpeed = 1`; Windows lists no video capture
+  source. Video needs the high-speed root port (camera through HS hubs,
+  no split for the camera itself) plus HS isochronous; the FS devices on
+  the same bus (keyboard, ESP32 audio) then need split transactions,
+  including split isochronous for the audio (not implemented).

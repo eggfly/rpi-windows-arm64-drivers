@@ -180,7 +180,15 @@ Dwc2EvtRhGet20PortInfo(UCXROOTHUB UcxRootHub, WDFREQUEST Request)
     port = ports->PortInfoArray[0];
     port->PortNumber = 1;
     port->MinorRevision = 0;            /* USB 2.0 */
-    port->HubDepth = 1;
+    /*
+     * HubDepth is the hub depth LIMIT below this port ("The hub depth
+     * limit", ucxroothub.h docs), not the port's own tier. USB 2.0 allows
+     * five external hubs between a root port and a device (7 tiers). 0.1-0.8
+     * reported 1, so USBHUB3 refused any hub behind the first one with
+     * "Too many USB hubs" (Code 10, STATUS_UNSUCCESSFUL), seen 2026-12-01
+     * with a webcam's built-in hub behind the FE2.1.
+     */
+    port->HubDepth = 5;
     /* On the TypixDeck carrier the port is hard-wired to an on-board hub. */
     port->Removable = TriStateUnknown;
     port->IntegratedHubImplemented = TriStateUnknown;

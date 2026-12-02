@@ -17,7 +17,7 @@
 #include "dwc2_regs.h"
 
 #define DWC2_POOL_TAG           '2CWD'
-#define DWC2_DRIVER_VERSION     0x00000800u     /* 0.8.0: + boot-start options (off) */
+#define DWC2_DRIVER_VERSION     0x00000801u     /* 0.8.1: root port hub depth limit 5 */
 #define DWC2_NUM_ROOT_PORTS     1
 
 #define DWC2_MAX_CHANNELS       16

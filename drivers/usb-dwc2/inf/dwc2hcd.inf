@@ -21,7 +21,7 @@ Class       = USB
 ClassGuid   = {36fc9e60-c465-11cf-8056-444553540000}
 Provider    = %Provider%
 CatalogFile = dwc2hcd.cat
-DriverVer   = 12/01/2026,0.8.0.0
+DriverVer   = 12/01/2026,0.8.1.0
 PnpLockdown = 1
 
 [Manufacturer]
